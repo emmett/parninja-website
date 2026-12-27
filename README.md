@@ -10,6 +10,7 @@ Hosted on **GitHub Pages** (separate from the [parninja](https://github.com/emme
 - `/privacy` — privacy policy and contact form
 - `/data` — data access, correction, and deletion requests
 - `/support` — support contact form
+- `/tally-deck/support` and `/tally-deck/privacy` — pages for the Tally Deck app's App Store listing
 - `/watch` — shared round replay (TF 192 screen-player: scorecard + stylized map tracers). Noindexed via meta robots and `robots.txt`.
 
 ## Watch page — payload handoff (testing today)
