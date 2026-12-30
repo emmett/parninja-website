@@ -382,7 +382,7 @@
       var score = holeScore(hole);
       if (score == null) score = seg.score;
       $('meta-hole').textContent =
-        'Hole ' + seg.holeNumber + ' · Par ' + seg.par + ' · ' + score;
+        'Hole ' + seg.holeNumber + ', par ' + seg.par + '. Score ' + score + '.';
     } else {
       $('meta-hole').textContent = '—';
     }
@@ -398,6 +398,7 @@
     // RoundReplayPlayer labels the blowup hold inline; the shared view-model doesn't.
     $('scrubber-label').textContent =
       labelFrame && labelFrame.event === 'blowup' ? 'Blowup' : scrubber.label;
+    $('scrubber-detail').textContent = strokeDetail(labelFrame, scrubber);
 
     var tickKey =
       (seg ? seg.holeNumber : '') +
@@ -420,6 +421,20 @@
     }
   }
 
+  /** Same words as the app's replay: "8I from the rough, 128 yds", or "from 20 ft" once the putts are in. */
+  function strokeDetail(frame, scrubber) {
+    if (!frame || frame.event === 'blowup' || frame.pathKind === 'walk') return '';
+    if (frame.pathKind === 'putt') {
+      var putts = frame.puttTracker;
+      return putts && putts.phase === 'result' && putts.firstFeet > 0
+        ? 'from ' + Math.round(putts.firstFeet) + ' ft'
+        : '';
+    }
+    var start = scrubber.strokeTimes[Math.max(scrubber.activeStrokeIndex, 0)];
+    var shot = start != null ? ReplayEngine.getFrameAtTime(state.timeline, start) : null;
+    return shot ? ReplayEngine.shotWords(shot) : '';
+  }
+
   function renderTicks(scrubber) {
     var ticks = $('scrubber-ticks');
     ticks.innerHTML = '';
@@ -428,7 +443,10 @@
         ? ReplayEngine.getFrameAtTime(state.timeline, t)
         : null;
       var isPutt = tickFrame && tickFrame.pathKind === 'putt';
-      var tickLabel = isPutt ? 'PU' : String(i + 1);
+      var tickLabel = isPutt
+        ? 'PU'
+        : String((tickFrame && tickFrame.club) || i + 1).toUpperCase();
+      var tickColor = PinLabel.lieColor(isPutt ? 'Green' : tickFrame && tickFrame.lie);
       var penalty =
         tickFrame && tickFrame.penalty > 0 ? Math.round(tickFrame.penalty) : 0;
 
@@ -437,6 +455,7 @@
       b.className =
         'scrubber-tick' + (i === scrubber.activeStrokeIndex ? ' active' : '');
       b.textContent = tickLabel;
+      if (tickColor) b.style.backgroundColor = tickColor;
       if (penalty > 0) {
         var badge = document.createElement('span');
         badge.className = 'penalty-badge';
@@ -484,7 +503,8 @@
     }
     playBtn.title = state.playing ? 'Pause' : 'Play';
     playBtn.setAttribute('aria-label', state.playing ? 'Pause' : 'Play');
-    $('btn-speed').textContent = state.speed + 'x';
+    $('speed-value').textContent = state.speed + 'x';
+    $('btn-speed').setAttribute('aria-label', 'Speed ' + state.speed + 'x');
 
     var vm = state.controller
       ? state.controller.getFrameViewModel(state.round)
@@ -597,12 +617,13 @@
     dot.className = 'pin-dot';
 
     var pillWrap = document.createElement('div');
-    pillWrap.className = 'pin-pill-wrap';
+    pillWrap.className = 'pin-pill-wrap ' + (offsetSide || 'up');
 
     var pill = document.createElement('div');
     pill.className = 'pin-pill' + (selected ? ' selected' : '');
-    if (lie === 'Sand' && !selected) pill.classList.add('sand');
-    if (!selected) pill.style.backgroundColor = PinLabel.lieColor(lie);
+    var color = PinLabel.lieColor(lie);
+    if (color) pill.style.backgroundColor = color;
+    else pill.classList.add('no-lie');
     pill.textContent = label;
     pillWrap.appendChild(pill);
 
@@ -615,169 +636,139 @@
       pillWrap.appendChild(badge);
     }
 
-    var px = PinLabel.pinOffsetPixels(offsetSide || 'up');
-    stack.style.setProperty('--pin-ox', px[0] + 'px');
-    stack.style.setProperty('--pin-oy', px[1] + 'px');
-
     stack.appendChild(dot);
     stack.appendChild(pillWrap);
     return stack;
   }
 
-  /** Pin-frame 2D putt overlay when tracker.green is set (Complex polar / P4). */
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function svgEl(name, attrs, text) {
+    var el = document.createElementNS(SVG_NS, name);
+    Object.keys(attrs).forEach(function (key) {
+      el.setAttribute(key, String(attrs[key]));
+    });
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function puttReadout(name, feet, words) {
+    var box = document.createElement('div');
+    box.className = 'putt-readout';
+    [
+      ['putt-readout-name', name],
+      ['putt-readout-feet', Math.round(feet) + ' ft'],
+      ['putt-readout-words', words],
+    ].forEach(function (line) {
+      if (!line[1]) return;
+      var span = document.createElement('span');
+      span.className = line[0];
+      span.textContent = line[1];
+      box.appendChild(span);
+    });
+    return box;
+  }
+
+  /** The app's PuttGreenTracker: the green turned to match the map, with the ball rolling between numbered spots. */
   function buildPuttGreenEl(tracker) {
     var green = tracker.green;
+    var mapWrap = document.querySelector('.watch-map-wrap');
+    var width = 226;
+    var height = Math.max(90, Math.min(190, (mapWrap ? mapWrap.clientHeight : 600) - 122));
+    var cx = width / 2;
+    var cy = height / 2;
+    var edge = cy - 20;
+    var maxFeet = Math.max(8, green.maxFeet || tracker.maxFeet || 20);
+    var turn = typeof green.mapAlignDeg === 'number' ? green.mapAlignDeg : 0;
+
+    function toPx(p) {
+      var feet = Math.hypot(p.x, p.y);
+      var scale = feet > 0 ? (ReplayEngine.reachForFeet(feet, maxFeet) * edge) / feet : 0;
+      return { x: cx + p.x * scale, y: cy + p.y * scale };
+    }
+    /** Keeps lettering level while the green is turned. */
+    function level(at) {
+      return 'rotate(' + -turn + ' ' + at.x + ' ' + at.y + ')';
+    }
+    function toMark(polar) {
+      return polar ? { feet: Math.round(polar.radiusFeet), polar: polar } : undefined;
+    }
+
+    var marks = green.marks || {};
+    // The second spot appears once the first putt has stopped there.
+    var showSecond = !!marks.second && tracker.puttCount > 1 && tracker.phase !== 'track';
+
     var wrap = document.createElement('div');
     wrap.className = 'putt-tracker putt-tracker-green';
-    var maxFeet = (green && green.maxFeet) || tracker.maxFeet || 20;
-    var size = 168;
-    var half = size / 2 - 14;
-    var pxPerFoot = half / Math.max(8, maxFeet);
-    var isRolling = tracker.phase !== 'result';
     wrap.setAttribute(
       'aria-label',
       tracker.phase === 'result'
-        ? tracker.puttCount === 1
-          ? '1 putt'
-          : tracker.puttCount + ' putts'
+        ? tracker.puttCount + (tracker.puttCount === 1 ? ' putt' : ' putts')
         : 'Putting'
     );
 
-    if (tracker.phase === 'result') {
-      var result = document.createElement('div');
-      result.className = 'putt-tracker-result';
-      result.innerHTML =
-        '<span class="count">' +
-        tracker.puttCount +
-        '</span><span class="label">' +
-        (tracker.puttCount === 1 ? 'putt' : 'putts') +
-        '</span>';
-      wrap.appendChild(result);
-    } else {
-      var title = document.createElement('p');
-      title.className = 'putt-tracker-title';
-      title.textContent =
-        tracker.puttCount > 2 && (tracker.puttsTaken || 0) >= 2
-          ? 'Putt ' + tracker.puttsTaken
-          : 'Putting';
-      wrap.appendChild(title);
+    var readouts = document.createElement('div');
+    readouts.className = 'putt-readouts';
+    readouts.appendChild(puttReadout('First putt', tracker.firstFeet));
+    if (showSecond) {
+      var words = ReplayEngine.leaveWords({
+        first: toMark(marks.first),
+        second: toMark(marks.second),
+      });
+      var second = puttReadout('Second putt', tracker.secondFeet, words);
+      second.classList.add('wide');
+      readouts.appendChild(second);
     }
+    wrap.appendChild(readouts);
 
-    var toXY = function (mark) {
-      if (ReplayEngine.polarToPinFeet) {
-        var p = ReplayEngine.polarToPinFeet(mark);
-        return { x: size / 2 + p.x * pxPerFoot, y: size / 2 + p.y * pxPerFoot };
-      }
-      var rad = ((mark.bearingDeg || 0) * Math.PI) / 180;
-      var r = Math.max(0, mark.radiusFeet || 0) * pxPerFoot;
-      return { x: size / 2 + r * Math.sin(rad), y: size / 2 + r * Math.cos(rad) };
-    };
+    var svg = svgEl('svg', { width: width, height: height, viewBox: '0 0 ' + width + ' ' + height });
+    svg.setAttribute('class', 'putt-green-svg');
+    var aligned = svgEl('g', { transform: 'rotate(' + turn + ' ' + cx + ' ' + cy + ')' });
 
-    var svgNS = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(svgNS, 'svg');
-    svg.setAttribute('width', String(size));
-    svg.setAttribute('height', String(size));
-    svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
-    svg.classList.add('putt-green-svg');
-
-    var bg = document.createElementNS(svgNS, 'circle');
-    bg.setAttribute('cx', String(size / 2));
-    bg.setAttribute('cy', String(size / 2));
-    bg.setAttribute('r', String(half + 2));
-    bg.setAttribute('fill', 'rgba(92, 158, 78, 0.36)');
-    bg.setAttribute('stroke', 'rgba(46, 100, 40, 0.55)');
-    svg.appendChild(bg);
-
-    // Rotate pin-frame content so short/approach matches north-up course map (tee alignment).
-    var mapAlignDeg = typeof green.mapAlignDeg === 'number' ? green.mapAlignDeg : 0;
-    var aligned = document.createElementNS(svgNS, 'g');
-    aligned.setAttribute(
-      'transform',
-      'rotate(' + mapAlignDeg + ' ' + size / 2 + ' ' + size / 2 + ')'
-    );
-
-    var axis = document.createElementNS(svgNS, 'line');
-    axis.setAttribute('x1', String(size / 2));
-    axis.setAttribute('y1', String(size / 2 - half));
-    axis.setAttribute('x2', String(size / 2));
-    axis.setAttribute('y2', String(size / 2 + half));
-    axis.setAttribute('stroke', 'rgba(30, 41, 59, 0.25)');
-    aligned.appendChild(axis);
-
-    var pin = document.createElementNS(svgNS, 'circle');
-    pin.setAttribute('cx', String(size / 2));
-    pin.setAttribute('cy', String(size / 2));
-    pin.setAttribute('r', '3.5');
-    pin.setAttribute('fill', '#0f172a');
-    aligned.appendChild(pin);
-
-    // Pin flag (matches native PuttGreenTracker).
-    var pole = document.createElementNS(svgNS, 'line');
-    pole.setAttribute('x1', String(size / 2));
-    pole.setAttribute('y1', String(size / 2));
-    pole.setAttribute('x2', String(size / 2));
-    pole.setAttribute('y2', String(size / 2 - 16));
-    pole.setAttribute('stroke', '#111827');
-    pole.setAttribute('stroke-width', '1.75');
-    pole.setAttribute('stroke-linecap', 'round');
-    aligned.appendChild(pole);
-    var flag = document.createElementNS(svgNS, 'path');
-    var fx = size / 2;
-    var fy = size / 2 - 16;
-    flag.setAttribute('d', 'M ' + fx + ' ' + fy + ' L ' + (fx + 10) + ' ' + (fy + 4) + ' L ' + fx + ' ' + (fy + 8) + ' Z');
-    flag.setAttribute('fill', '#dc2626');
-    aligned.appendChild(flag);
-
-    var addMark = function (mark, r, fill) {
-      if (!mark) return;
-      var xy = toXY(mark);
-      var c = document.createElementNS(svgNS, 'circle');
-      c.setAttribute('cx', String(xy.x));
-      c.setAttribute('cy', String(xy.y));
-      c.setAttribute('r', String(r));
-      c.setAttribute('fill', fill);
-      c.setAttribute('stroke', '#fff');
-      c.setAttribute('stroke-width', '1.5');
-      aligned.appendChild(c);
-    };
-
+    var spots = [];
+    if (marks.first) spots.push({ number: '1', mark: marks.first });
+    if (showSecond) spots.push({ number: '2', mark: marks.second });
+    spots.forEach(function (spot) {
+      spot.at = toPx(ReplayEngine.polarToPinFeet(spot.mark));
+      aligned.appendChild(
+        svgEl('circle', {
+          class: 'putt-ring',
+          cx: cx,
+          cy: cy,
+          r: ReplayEngine.reachForFeet(spot.mark.radiusFeet, maxFeet) * edge,
+        })
+      );
+    });
+    if (marks.first) {
+      aligned.appendChild(
+        svgEl('line', { class: 'putt-line', x1: spots[0].at.x, y1: spots[0].at.y, x2: cx, y2: cy })
+      );
+    }
     if (typeof green.teeBearingDeg === 'number' && isFinite(green.teeBearingDeg)) {
-      var teeXy = toXY({ bearingDeg: green.teeBearingDeg, radiusFeet: maxFeet * 0.92 });
-      var teeDot = document.createElementNS(svgNS, 'circle');
-      teeDot.setAttribute('cx', String(teeXy.x));
-      teeDot.setAttribute('cy', String(teeXy.y));
-      teeDot.setAttribute('r', '3.5');
-      teeDot.setAttribute('fill', '#475569');
-      teeDot.setAttribute('stroke', '#fff');
-      teeDot.setAttribute('stroke-width', '1');
-      aligned.appendChild(teeDot);
-      var teeLbl = document.createElementNS(svgNS, 'text');
-      teeLbl.setAttribute('x', String(teeXy.x));
-      teeLbl.setAttribute('y', String(teeXy.y - 7));
-      teeLbl.setAttribute('text-anchor', 'middle');
-      teeLbl.setAttribute('font-size', '8');
-      teeLbl.setAttribute('font-weight', '700');
-      teeLbl.setAttribute('fill', '#475569');
-      teeLbl.textContent = 'Tee';
-      aligned.appendChild(teeLbl);
+      var tee = toPx(
+        ReplayEngine.polarToPinFeet({ bearingDeg: green.teeBearingDeg, radiusFeet: maxFeet })
+      );
+      aligned.appendChild(
+        svgEl('text', { class: 'putt-tee', x: tee.x, y: tee.y + 4, transform: level(tee) }, 'Tee')
+      );
     }
-
-    addMark(green.marks && green.marks.first, 5, '#14532d');
-    addMark(green.marks && green.marks.second, 4.5, '#166534');
-    addMark(green.marks && green.marks.finish, 4, '#86efac');
-
-    if (isRolling && green.current) {
-      var ball = document.createElementNS(svgNS, 'circle');
-      ball.setAttribute('cx', String(size / 2 + green.current.x * pxPerFoot));
-      ball.setAttribute('cy', String(size / 2 + green.current.y * pxPerFoot));
-      ball.setAttribute('r', '5.5');
-      ball.setAttribute('fill', '#14532d');
-      ball.setAttribute('stroke', '#fff');
-      ball.setAttribute('stroke-width', '2');
-      aligned.appendChild(ball);
+    spots.forEach(function (spot) {
+      aligned.appendChild(svgEl('circle', { class: 'putt-spot', cx: spot.at.x, cy: spot.at.y, r: 12 }));
+      aligned.appendChild(
+        svgEl(
+          'text',
+          { class: 'putt-number', x: spot.at.x, y: spot.at.y + 5, transform: level(spot.at) },
+          spot.number
+        )
+      );
+    });
+    if (tracker.phase !== 'result' && green.current) {
+      var ball = toPx(green.current);
+      aligned.appendChild(svgEl('circle', { class: 'putt-ball', cx: ball.x, cy: ball.y, r: 6 }));
     }
-
     svg.appendChild(aligned);
+    svg.appendChild(svgEl('circle', { class: 'putt-cup', cx: cx, cy: cy, r: 4 }));
+    svg.appendChild(svgEl('path', { class: 'putt-pin', d: 'M' + cx + ' ' + cy + 'v-22l12 5.5-12 5.5' }));
     wrap.appendChild(svg);
     return wrap;
   }
@@ -891,7 +882,8 @@
     var h = wrap ? wrap.clientHeight : 600;
     var w = wrap ? wrap.clientWidth : 400;
     // Chrome is off-map; region uses safeInset 0.08. Light pad for yards/putt card only.
-    var side = Math.max(12, Math.round(w * 0.03));
+    // A label reaches about 45px either side of its dot.
+    var side = Math.max(36, Math.round(w * 0.03));
     return {
       top: Math.max(12, Math.round(h * 0.04)),
       bottom: Math.max(12, Math.round(h * 0.04)),
@@ -1009,6 +1001,19 @@
     }
   }
 
+  /** How much latitude one label covers on this hole's map, so labels that would overlap fan out. */
+  function labelHeightDegrees(holeNumber) {
+    var wrap = document.querySelector('.watch-map-wrap');
+    var region = ReplayEngine.getHoleCameraRegion(
+      state.timeline,
+      holeNumber,
+      holeByNumber(holeNumber),
+      cameraInsets()
+    );
+    if (!region || !wrap || !wrap.clientHeight) return undefined;
+    return (region.latitudeDelta * 34) / wrap.clientHeight;
+  }
+
   /** Pins are DOM markers; only rebuild when the reached set or the selected stroke changes. */
   function renderPins(holeNumber, selectedStroke) {
     var pins = ReplayEngine.getReplayPins(state.timeline, state.currentTime).filter(
@@ -1037,7 +1042,8 @@
     var offsets = PinLabel.mapPinOffsetsForCrowd(
       pins.map(function (p) {
         return p.position;
-      })
+      }),
+      labelHeightDegrees(holeNumber)
     );
     pins.forEach(function (pin, i) {
       var el = makePinElement(
@@ -1219,6 +1225,7 @@
       // Contract: primary refit is hole change; this is web dock / orientation only.
       resizeTimer = setTimeout(function () {
         scheduleReframe(false);
+        renderFrame();
       }, 80);
     }
     window.addEventListener('resize', onMapBoxChange);

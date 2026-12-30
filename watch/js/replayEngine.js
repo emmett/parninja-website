@@ -18,16 +18,22 @@
     DEFAULT_REPLAY_CONFIG: () => DEFAULT_REPLAY_CONFIG,
     FRAME_MS: () => FRAME_MS,
     HOLE_PATH_POLYLINE: () => HOLE_PATH_POLYLINE,
+    LIE_COLORS: () => LIE_COLORS,
     MAP_VIEWPORT_SAFE_INSET: () => MAP_VIEWPORT_SAFE_INSET,
     MAX_PLAY_STEP_MS: () => MAX_PLAY_STEP_MS,
     MIN_LATITUDE_DELTA: () => MIN_LATITUDE_DELTA,
     PLAYBACK_SPEEDS: () => PLAYBACK_SPEEDS,
+    PUTT_SPREAD: () => PUTT_SPREAD,
     PUTT_TAP_IN_BEAT_MS: () => PUTT_TAP_IN_BEAT_MS,
     PUTT_TAP_IN_FEET: () => PUTT_TAP_IN_FEET,
     PUTT_TRACKER_MIN_MAX_FEET: () => PUTT_TRACKER_MIN_MAX_FEET,
     PUTT_TRACKER_SCALE: () => PUTT_TRACKER_SCALE,
+    REPLAY_BALL_POP_MIN_YARDS: () => REPLAY_BALL_POP_MIN_YARDS,
+    REPLAY_BALL_POP_PEAK_AT: () => REPLAY_BALL_POP_PEAK_AT,
+    REPLAY_BALL_POP_PEAK_SCALE: () => REPLAY_BALL_POP_PEAK_SCALE,
     STYLIZED_LANDSCAPE: () => STYLIZED_LANDSCAPE,
     applyFrameToMapAdapter: () => applyFrameToMapAdapter,
+    ballFlightPopScale: () => ballFlightPopScale,
     bearingDegrees: () => bearingDegrees,
     buildHoleReplayTimeline: () => buildHoleReplayTimeline,
     buildPuttGreenMapAlign: () => buildPuttGreenMapAlign,
@@ -41,6 +47,9 @@
     countGpsShots: () => countGpsShots,
     createReplayController: () => createReplayController,
     distanceBetweenYards: () => distanceBetweenYards,
+    firstPuttLeave: () => firstPuttLeave,
+    getBallFlightPopScaleAtTime: () => getBallFlightPopScaleAtTime,
+    getBallFlightProgressAtTime: () => getBallFlightProgressAtTime,
     getCameraRegion: () => getCameraRegion,
     getFrameAtTime: () => getFrameAtTime,
     getHoleAtTime: () => getHoleAtTime,
@@ -61,13 +70,16 @@
     interpolateBallAtTime: () => interpolateBallAtTime,
     interpolateFlightPath: () => interpolateFlightPath,
     lastNonPuttPosition: () => lastNonPuttPosition,
+    leaveWords: () => leaveWords,
     lerpPinFeet: () => lerpPinFeet,
     nextPlaybackSpeed: () => nextPlaybackSpeed,
     normalizeRoundForReplay: () => normalizeRoundForReplay,
     pinFeetRadius: () => pinFeetRadius,
     polarToPinFeet: () => polarToPinFeet,
     puttTrackerMaxFeet: () => puttTrackerMaxFeet,
+    reachForFeet: () => reachForFeet,
     regionFramingPoints: () => regionFramingPoints,
+    shotWords: () => shotWords,
     teeBearingInPinFrameDeg: () => teeBearingInPinFrameDeg,
     toReplayMapFrame: () => toReplayMapFrame
   });
@@ -101,6 +113,14 @@
     water: "#7eb8d4",
     park: "#9ccb7a",
     active: "#14532d"
+  };
+  var LIE_COLORS = {
+    Tee: "#A9C8F5",
+    Fairway: "#8FD67A",
+    Rough: "#4F9A78",
+    Sand: "#F5D88A",
+    Green: "#D6F3E0",
+    Recovery: "#EF8345"
   };
   var BLOWUP_ANIMATION_MS = 1680;
   var DEFAULT_REPLAY_CONFIG = {
@@ -212,6 +232,40 @@
     return { mapAlignDeg, teeBearingDeg };
   }
 
+  // packages/replay/src/words.ts
+  var PUTT_SPREAD = 0.6;
+  var reachForFeet = (feet, viewFeet) => Math.pow(Math.min(feet, viewFeet) / viewFeet, PUTT_SPREAD);
+  function firstPuttLeave({ first, second }) {
+    if (!(first == null ? void 0 : first.polar) || !(second == null ? void 0 : second.polar)) return null;
+    const turn = (second.polar.bearingDeg - first.polar.bearingDeg) * Math.PI / 180;
+    return { short: second.feet * Math.cos(turn), right: second.feet * Math.sin(turn) };
+  }
+  function leaveWords(putts) {
+    const leave = firstPuttLeave(putts);
+    if (!leave) return putts.second ? `${putts.second.feet} ft away` : "";
+    const short = Math.round(Math.abs(leave.short));
+    const right = Math.round(Math.abs(leave.right));
+    const parts = [
+      short > 0 ? `${short} ft ${leave.short > 0 ? "short" : "past"}` : "",
+      right > 0 ? `${right} ft ${leave.right > 0 ? "right" : "left"}` : ""
+    ].filter(Boolean);
+    return parts.join(" and ");
+  }
+  var LIE_WORDS = {
+    Tee: "the tee",
+    Fairway: "the fairway",
+    Rough: "the rough",
+    Sand: "the sand",
+    Green: "the green",
+    Recovery: "trouble"
+  };
+  function shotWords(shot) {
+    var _a;
+    const place = shot.lie ? LIE_WORDS[shot.lie] : void 0;
+    const yards = Math.round((_a = shot.shotDistanceYards) != null ? _a : 0);
+    return `${shot.club.toUpperCase()}${place ? ` from ${place}` : ""}${yards > 0 ? `, ${yards} yds` : ""}`;
+  }
+
   // packages/replay/src/framing.ts
   function regionFramingPoints(points, options) {
     var _a, _b, _c;
@@ -285,17 +339,16 @@
     return gpsPercentage >= 0.25;
   }
   function formatReplayPinLabel(stroke, shotDistanceYards) {
-    var _a, _b;
+    var _a;
     const isPutt = stroke.club === "PU" && stroke.lie === "Green";
     if (isPutt) {
       const putts = (_a = stroke.strokeCount) != null ? _a : 1;
-      const firstPuttFeet = Math.round(((_b = stroke.firstPuttDistance) != null ? _b : 0) * 3);
-      return `${putts}p ${firstPuttFeet}'`;
+      return `${putts} ${putts === 1 ? "putt" : "putts"}`;
     }
     const club = stroke.club || "Shot";
-    const clubLabel = club.length >= 2 ? club[0].toUpperCase() + club.slice(1).toLowerCase() : club;
+    const clubLabel = stroke.club ? club.toUpperCase() : club;
     if (typeof shotDistanceYards === "number" && Number.isFinite(shotDistanceYards) && shotDistanceYards > 0) {
-      return `${clubLabel} ${Math.round(shotDistanceYards)}y`;
+      return `${clubLabel} ${Math.round(shotDistanceYards)}`;
     }
     return clubLabel;
   }
@@ -717,7 +770,10 @@
   }
   function holeSegmentScore(hole) {
     var _a, _b, _c, _d;
-    if (hole.blowup) return ((_a = hole.par) != null ? _a : 0) * 2;
+    if (hole.blowup) {
+      const edited = hole.blowupScore;
+      return typeof edited === "number" && edited > 0 ? edited : ((_a = hole.par) != null ? _a : 0) * 2;
+    }
     return (_d = hole.score) != null ? _d : (_c = (_b = hole.strokes) == null ? void 0 : _b.length) != null ? _c : 0;
   }
   function appendBlowupHoldFrames(args) {
@@ -1053,6 +1109,50 @@
       pins.push(frame);
     }
     return pins;
+  }
+
+  // packages/replay/src/ballFlight.ts
+  var REPLAY_BALL_POP_MIN_YARDS = 40;
+  var REPLAY_BALL_POP_PEAK_AT = 2 / 3;
+  var REPLAY_BALL_POP_PEAK_SCALE = 1.5;
+  function ballFlightPopScale(progress, shotYards) {
+    if (!(shotYards >= REPLAY_BALL_POP_MIN_YARDS)) return 1;
+    const p = Math.max(0, Math.min(1, progress));
+    const peakAt = REPLAY_BALL_POP_PEAK_AT;
+    if (p <= peakAt) {
+      return 1 + (REPLAY_BALL_POP_PEAK_SCALE - 1) * (p / peakAt);
+    }
+    return REPLAY_BALL_POP_PEAK_SCALE + (1 - REPLAY_BALL_POP_PEAK_SCALE) * ((p - peakAt) / (1 - peakAt));
+  }
+  function getBallFlightProgressAtTime(timeline, timestamp) {
+    const frame = getFrameAtTime(timeline, timestamp);
+    if (!frame || frame.pathKind !== "swing") return null;
+    if (frame.event === "blowup" || frame.event === "hole-transition") return null;
+    const { holeNumber, strokeNumber } = frame;
+    let startT = Number.POSITIVE_INFINITY;
+    let endT = Number.NEGATIVE_INFINITY;
+    let shotYards = 0;
+    for (const f of timeline.frames) {
+      if (f.holeNumber !== holeNumber || f.strokeNumber !== strokeNumber || f.pathKind !== "swing") {
+        continue;
+      }
+      if (f.event === "blowup") continue;
+      startT = Math.min(startT, f.timestamp);
+      endT = Math.max(endT, f.timestamp);
+      if (typeof f.shotDistanceYards === "number" && Number.isFinite(f.shotDistanceYards)) {
+        shotYards = f.shotDistanceYards;
+      }
+    }
+    if (!Number.isFinite(startT) || !Number.isFinite(endT) || endT <= startT) {
+      return { progress: 0, shotYards, pathKind: "swing" };
+    }
+    const progress = Math.max(0, Math.min(1, (timestamp - startT) / (endT - startT)));
+    return { progress, shotYards, pathKind: "swing" };
+  }
+  function getBallFlightPopScaleAtTime(timeline, timestamp) {
+    const info = getBallFlightProgressAtTime(timeline, timestamp);
+    if (!info) return 1;
+    return ballFlightPopScale(info.progress, info.shotYards);
   }
 
   // packages/replay/src/normalize.ts

@@ -1,15 +1,20 @@
 :root {
-  --forest: #14532d;
-  --green-active: #2e7d32;
-  --green-chip: #e8f5e9;
-  --birdie: #2e7d32;
-  --bogey: #c62828;
-  --par-text: #333;
-  --score-idle: #f3f4f6;
-  --text: #1a2e1c;
-  --text-muted: #6b7280;
-  --white: #ffffff;
+  /* Same values as the app's components/ui/theme.ts */
+  --page: #e8eeea;
+  --card: #ffffff;
+  --outline: #c9d5cd;
+  --divider: #dde5df;
+  --text: #14241b;
+  --muted: #53625a;
+  --green: #1f5c36;
+  --good: #1f7a43;
+  --bad: #b3372f;
+  --trouble: #e07b2e;
+  --bad-tint: #fbeae8;
+  --grass: #a9cd97;
   --map-land: #cfe8b8;
+  --body: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
 }
 
 *,
@@ -23,9 +28,9 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--body);
   color: var(--text);
-  background: var(--white);
+  background: var(--card);
 }
 
 .watch-app {
@@ -33,14 +38,14 @@ body {
   flex-direction: column;
   height: 100%;
   height: 100dvh;
-  background: var(--white);
+  background: var(--card);
 }
 
 /* Slim top meta — map is the main viewport */
 .watch-top {
   flex-shrink: 0;
-  background: var(--white);
-  border-bottom: 1px solid #e5e7eb;
+  background: var(--card);
+  border-bottom: 1px solid var(--divider);
   z-index: 4;
   padding-top: env(safe-area-inset-top);
 }
@@ -64,7 +69,7 @@ body {
 }
 
 .brand-link:hover {
-  background: #e8f5e9;
+  background: var(--page);
 }
 
 .brand-link img {
@@ -76,25 +81,17 @@ body {
 .watch-meta {
   flex: 1;
   min-width: 0;
-  text-align: center;
 }
 
 .watch-meta .course {
   margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  color: #1f2937;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .watch-meta .sub {
   margin: 0.05rem 0 0;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  color: #6b7280;
-  white-space: nowrap;
+  font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -105,20 +102,7 @@ body {
 
 .speed-chip {
   flex-shrink: 0;
-  border: none;
-  background: #e8f5e9;
-  color: #2e7d32;
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  padding: 0.35rem 0.65rem;
-  border-radius: 14px;
-  cursor: pointer;
   min-width: 44px;
-}
-
-.speed-chip:hover {
-  filter: brightness(0.97);
 }
 
 /* Compact front/back scorecard for the bottom dock */
@@ -127,7 +111,7 @@ body {
   -webkit-overflow-scrolling: touch;
   padding: 0.12rem 0.35rem 0.08rem;
   scrollbar-width: none;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--divider);
 }
 
 .scorecard-wrap::-webkit-scrollbar {
@@ -147,7 +131,7 @@ body {
 }
 
 .scorecard .front {
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--divider);
 }
 
 .scorecard-overall {
@@ -158,7 +142,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 1px 0;
-  border-left: 1px solid #e0e0e0;
+  border-left: 1px solid var(--divider);
   text-align: center;
 }
 
@@ -168,7 +152,6 @@ body {
   border: none;
   background: transparent;
   border-radius: 4px;
-  padding: 1px 0;
   cursor: pointer;
   font: inherit;
   color: var(--text);
@@ -183,25 +166,18 @@ body {
 }
 
 .scorecard-cell.active {
-  background: #e8f5e9;
+  background: var(--page);
 }
 
 .scorecard-cell .hole-num {
   display: block;
-  font-size: 0.5625rem;
-  font-weight: 600;
-  color: #333;
+  color: var(--text);
   line-height: 1;
-}
-
-.scorecard-cell.active .hole-num {
-  color: #14532d;
 }
 
 .scorecard-cell .hole-par {
   display: block;
-  font-size: 0.5rem;
-  color: #666;
+  color: var(--muted);
   line-height: 1;
   margin-top: 0;
 }
@@ -220,24 +196,12 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.6875rem;
-  font-weight: 700;
   line-height: 1;
-  color: #111;
-}
-
-.scorecard-cell .score-val.birdie {
-  color: var(--birdie);
-}
-
-.scorecard-cell .score-val.bogey {
-  color: var(--bogey);
 }
 
 .scorecard-cell .hole-putts {
   display: block;
-  font-size: 0.5rem;
-  color: #666;
+  color: var(--muted);
   line-height: 1;
   margin-top: 0;
 }
@@ -245,8 +209,7 @@ body {
 .scorecard-total .total-putts,
 .scorecard-overall .total-putts {
   display: block;
-  font-size: 0.5rem;
-  color: #666;
+  color: var(--muted);
   line-height: 1;
   margin-top: 0;
 }
@@ -255,8 +218,6 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 0.95rem;
-  height: 0.95rem;
   padding: 0 1px;
   font-size: inherit;
 }
@@ -269,14 +230,13 @@ body {
 .score-shape.square {
   border: 1.5px solid currentColor;
   border-radius: 2px;
-  background: #fff3e0;
+  background: transparent;
 }
 
 .score-shape.double-square {
   border: 1.5px solid currentColor;
   border-radius: 2px;
-  box-shadow: inset 0 0 0 1.5px currentColor;
-  background: #ffebee;
+  background: var(--bad-tint);
   padding: 0 2px;
 }
 
@@ -288,51 +248,44 @@ body {
   align-items: center;
   justify-content: flex-start;
   padding: 1px 0 1px 2px;
-  border-left: 1px solid #e5e7eb;
+  border-left: 1px solid var(--divider);
   margin-left: 1px;
   gap: 0;
 }
 
 .scorecard-total .total-par,
 .scorecard-overall .total-par {
-  font-size: 0.5rem;
-  color: #666;
+  color: var(--muted);
   margin-top: 0;
   line-height: 1;
 }
 
 .scorecard-total .total-score,
 .scorecard-overall .total-score {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  color: #111;
+  color: var(--text);
   margin-top: 1px;
   line-height: 1;
 }
 
 .scorecard-total .total-net,
 .scorecard-overall .total-net {
-  font-size: 0.5625rem;
-  font-weight: 600;
-  color: #333;
+  color: var(--text);
   margin-top: 0;
   line-height: 1;
 }
 
 .scorecard-total .total-net.over,
 .scorecard-overall .total-net.over {
-  color: #f44336;
+  color: var(--bad);
 }
 
 .scorecard-total .total-net.under,
 .scorecard-overall .total-net.under {
-  color: #4caf50;
+  color: var(--good);
 }
 
 .scorecard-overall .total-score {
-  font-size: 1.125rem;
-  font-weight: 800;
-  color: #1b1b1b;
+  color: var(--text);
   margin: 2px 0 1px;
 }
 
@@ -351,17 +304,15 @@ body {
 .score-shape.triple {
   border: 1.5px solid currentColor;
   border-radius: 2px;
-  box-shadow: inset 0 0 0 1.5px currentColor;
-  background: #ffebee
+  background: var(--bad-tint)
     repeating-linear-gradient(-60deg, rgba(244, 67, 54, 0.15) 0 1px, transparent 1px 3px);
   padding: 0 2px;
 }
 
 .score-shape.blowup {
-  border: 1px solid #f44336;
+  border: 1px solid var(--bad);
   border-radius: 2px;
-  background: #ffebee;
-  color: #f44336;
+  background: var(--bad-tint);
   padding: 0 2px;
 }
 
@@ -441,14 +392,6 @@ body {
     height: 28px;
   }
 
-  .watch-meta .course {
-    font-size: 1.0625rem;
-  }
-
-  .watch-meta .sub {
-    font-size: 0.75rem;
-  }
-
   .scorecard-wrap {
     padding: 0.15rem 0.75rem 0.1rem;
   }
@@ -456,47 +399,11 @@ body {
   .scorecard {
     max-width: 572px;
   }
-
-  .scorecard-overall .total-score {
-    font-size: 1.375rem;
-  }
-
-  .scorecard-cell .hole-num {
-    font-size: 0.625rem;
-  }
-
-  .scorecard-cell .hole-par,
-  .scorecard-cell .hole-putts,
-  .scorecard-total .total-par,
-  .scorecard-total .total-putts,
-  .scorecard-overall .total-par,
-  .scorecard-overall .total-putts {
-    font-size: 0.5625rem;
-  }
-
-  .scorecard-cell .score-val,
-  .scorecard-total .total-score {
-    font-size: 0.75rem;
-  }
-
-  .score-shape {
-    min-width: 1.05rem;
-    height: 1.05rem;
-  }
-
-  .scorecard-total .total-net,
-  .scorecard-overall .total-net {
-    font-size: 0.625rem;
-  }
 }
 
 @media (min-width: 960px) {
   .scorecard {
     max-width: 616px;
-  }
-
-  .scorecard-overall .total-score {
-    font-size: 1.5rem;
   }
 }
 
@@ -526,12 +433,7 @@ body {
   display: flex;
   align-items: baseline;
   gap: 5px;
-  background: rgba(255, 255, 255, 0.97);
-  padding: 6px 14px;
-  border-radius: 14px;
-  border: 1.5px solid rgba(15, 23, 42, 0.35);
   pointer-events: none;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
 .yards-panel.hidden {
@@ -539,16 +441,11 @@ body {
 }
 
 .yards-value {
-  color: #0f172a;
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 30px;
+  color: var(--text);
 }
 
 .yards-unit {
-  color: #475569;
-  font-size: 12px;
-  font-weight: 600;
+  color: var(--muted);
   line-height: 16px;
 }
 
@@ -592,22 +489,9 @@ body {
   margin: 0 auto;
   width: 100%;
   max-width: 320px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
 }
 
 @media (max-width: 420px) {
-  .yards-panel {
-    padding: 5px 12px;
-  }
-
-  .yards-value {
-    font-size: 22px;
-    line-height: 26px;
-  }
-
-  .yards-unit {
-    font-size: 11px;
-  }
 
   .putt-overlay {
     top: 8px;
@@ -625,8 +509,8 @@ body {
 /* Bottom dock: scorecard + transport (not overlaid on the map) */
 .watch-bottom {
   flex-shrink: 0;
-  background: var(--white);
-  border-top: 1px solid #e5e7eb;
+  background: var(--card);
+  border-top: 1px solid var(--divider);
   z-index: 4;
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -659,58 +543,31 @@ body {
 
 .map-empty p {
   margin: 0;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1.125rem;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .map-empty-sub {
   font-weight: 500 !important;
-  color: #6b7280 !important;
+  color: var(--muted) !important;
   font-size: 0.875rem !important;
 }
 
 .stroke-scrubber {
-  align-self: center;
-  background: #f8faf8;
-  border-radius: 16px;
-  padding: 6px 10px;
-  border: 1px solid rgba(15, 23, 42, 0.1);
   text-align: center;
-}
-
-.scrubber-label {
-  margin: 0 0 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #6b7280;
 }
 
 .scrubber-ticks {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 4px;
 }
 
 .scrubber-tick {
   position: relative;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 6px;
-  border: none;
-  border-radius: 13px;
-  background: #f3f4f6;
-  color: #374151;
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
   cursor: pointer;
-}
-
-.scrubber-tick.active {
-  background: #14532d;
-  color: #fff;
 }
 
 .scrubber-tick:disabled {
@@ -722,26 +579,7 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 4px;
   width: min(100%, 320px);
-  background: #f8faf8;
-  border-radius: 28px;
-  padding: 4px 8px;
-  border: 1px solid rgba(15, 23, 42, 0.1);
-}
-
-.skip-btn {
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: 20px;
-  background: #e8f5e9;
-  color: #14532d;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
 }
 
 .skip-btn:disabled {
@@ -750,11 +588,8 @@ body {
 }
 
 .play-btn {
-  width: 52px;
-  height: 52px;
   border: none;
-  border-radius: 26px;
-  background: #2e7d32;
+  background: var(--green);
   color: #fff;
   display: inline-flex;
   align-items: center;
@@ -786,13 +621,11 @@ body {
   margin: -5px 0 0 -5px;
   border-radius: 50%;
   background: #fff;
-  border: 2px solid #111;
+  border: 2px solid var(--text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .pin-stack.selected .pin-dot {
-  background: #ffebee;
-  border-color: #c62828;
   width: 10px;
   height: 10px;
   margin: -5px 0 0 -5px;
@@ -802,31 +635,14 @@ body {
   position: absolute;
   left: 0;
   top: 0;
-  transform: translate(-50%, -50%) translate(var(--pin-ox, 0px), var(--pin-oy, -34px));
 }
 
 .pin-pill {
   position: relative;
-  padding: 6px 10px;
-  border-radius: 12px;
   min-width: 44px;
   text-align: center;
-  font-size: 13px;
-  font-weight: 700;
-  color: #fff;
-  border: 2px solid rgba(255, 255, 255, 0.92);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
   white-space: nowrap;
-}
-
-.pin-pill.sand {
-  color: #333;
-  text-shadow: none;
-}
-
-.pin-pill.selected {
-  background: #c62828 !important;
 }
 
 .penalty-badge {
@@ -837,11 +653,11 @@ body {
   height: 18px;
   padding: 0 3px;
   border-radius: 9px;
-  background: #dc2626;
+  background: var(--bad);
   border: 1.5px solid #fff;
   color: #fff;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 15px;
   text-align: center;
   box-sizing: border-box;
@@ -858,22 +674,14 @@ body {
 .putt-tracker {
   min-width: 240px;
   max-width: 320px;
-  background: rgba(255, 255, 255, 0.96);
-  border-radius: 16px;
   padding: 10px 14px;
-  border: 1px solid rgba(15, 23, 42, 0.14);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   text-align: center;
   pointer-events: none;
 }
 
 .putt-tracker-title {
   margin: 0 0 8px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #6b7280;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
 .putt-tracker-result {
@@ -885,20 +693,18 @@ body {
 }
 
 .putt-tracker-result .count {
-  font-size: 28px;
-  font-weight: 800;
-  color: var(--forest);
+  font-weight: 600;
+  color: var(--green);
   line-height: 1;
 }
 
 .putt-tracker-result .count.ouch {
-  color: #b91c1c;
+  color: var(--bad);
 }
 
 .putt-tracker-result .label {
-  font-size: 14px;
-  font-weight: 700;
-  color: #374151;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .putt-track-row {
@@ -921,7 +727,7 @@ body {
   top: 0;
   width: 2px;
   height: 22px;
-  background: #111;
+  background: var(--text);
   border-radius: 1px;
 }
 
@@ -933,7 +739,7 @@ body {
   height: 0;
   border-top: 5px solid transparent;
   border-bottom: 5px solid transparent;
-  border-left: 11px solid #c62828;
+  border-left: 11px solid var(--bad);
 }
 
 .putt-flag-cup {
@@ -943,7 +749,7 @@ body {
   width: 8px;
   height: 4px;
   border-radius: 2px;
-  background: #111;
+  background: var(--text);
 }
 
 .putt-track {
@@ -959,7 +765,7 @@ body {
   top: 22px;
   height: 3px;
   border-radius: 2px;
-  background: #e5e7eb;
+  background: var(--divider);
 }
 
 .putt-frame {
@@ -977,11 +783,10 @@ body {
   min-width: 28px;
   padding: 1px 4px;
   border-radius: 4px;
-  border: 1.5px solid var(--forest);
+  border: 1.5px solid var(--green);
   background: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--forest);
+  font-weight: 600;
+  color: var(--green);
 }
 
 .putt-frame-point {
@@ -990,7 +795,7 @@ body {
   width: 10px;
   height: 10px;
   border-radius: 5px;
-  background: var(--forest);
+  background: var(--green);
   border: 2px solid #fff;
 }
 
@@ -1001,25 +806,422 @@ body {
   margin-left: -6px;
   top: 18px;
   border-radius: 6px;
-  background: var(--forest);
+  background: var(--green);
   border: 2px solid #fff;
 }
 
 .putt-scale-end {
-  font-size: 11px;
-  font-weight: 700;
-  color: #6b7280;
+  font-weight: 600;
+  color: var(--muted);
   width: 28px;
   flex-shrink: 0;
   text-align: center;
 }
 
 @media (max-width: 520px) {
-  .watch-meta .course {
-    font-size: 0.9rem;
-  }
 
   .playback-row {
     width: 100%;
+  }
+}
+
+/* ---- Matches the app's replay (RoundReplayPlayer, MapPinLabel, PuttGreenTracker) ---- */
+.watch-meta {
+  text-align: left;
+}
+
+.watch-meta .course {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text);
+  white-space: normal;
+}
+
+.watch-meta .sub {
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  color: var(--muted);
+  white-space: normal;
+}
+
+.btn-word {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.speed-chip,
+.skip-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 52px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.speed-chip:hover,
+.skip-btn:not(:disabled):hover {
+  background: var(--page);
+  filter: none;
+}
+
+.speed-value {
+  font-family: var(--display);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+:is(button, a):focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 1px;
+}
+
+.yards-panel {
+  background: var(--card);
+  border: 2px solid var(--outline);
+  border-radius: 12px;
+  padding: 4px 14px;
+  box-shadow: none;
+}
+
+.yards-value {
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 34px;
+}
+
+.yards-unit {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+/* Scorecard: numbers stay dark, the shape around them carries the color. */
+.scorecard-cell .hole-num,
+.scorecard-total .total-net,
+.scorecard-overall .total-net {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.scorecard-cell .hole-par,
+.scorecard-cell .hole-putts,
+.scorecard-total .total-par,
+.scorecard-total .total-putts,
+.scorecard-overall .total-par,
+.scorecard-overall .total-putts {
+  font-size: 0.6875rem;
+}
+
+.scorecard-cell .score-val,
+.scorecard-total .total-score {
+  font-family: var(--display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.scorecard-cell .score-val.birdie,
+.scorecard-cell .score-val.bogey {
+  color: var(--text);
+}
+
+.scorecard-overall .total-score {
+  font-family: var(--display);
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.scorecard-cell {
+  gap: 1px;
+  padding: 3px 0;
+}
+
+.score-shape {
+  min-width: 1.25rem;
+  height: 1.25rem;
+}
+
+.score-shape.circle,
+.score-shape.eagle {
+  border-color: var(--good);
+}
+
+.score-shape.square {
+  border-color: var(--trouble);
+}
+
+.score-shape.double-square,
+.score-shape.triple {
+  border-width: 2px;
+  border-color: var(--bad);
+  box-shadow: none;
+}
+
+.score-shape.eagle {
+  border-width: 2px;
+  box-shadow: none;
+}
+
+.score-shape.blowup {
+  color: var(--bad);
+}
+
+/* Shot buttons and playback */
+.stroke-scrubber {
+  align-self: stretch;
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 4px 0 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+
+.scrubber-words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: 8px;
+  margin: 0 0 6px;
+  min-height: 1.375rem;
+}
+
+.scrubber-label {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.scrubber-detail {
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.scrubber-ticks {
+  gap: 8px;
+}
+
+.scrubber-tick {
+  min-width: 44px;
+  height: 36px;
+  padding: 0 8px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.scrubber-tick.active {
+  border: 3px solid var(--text);
+  color: var(--text);
+  background: var(--page);
+}
+
+.playback-row {
+  gap: 10px;
+  padding: 2px 0;
+  background: none;
+  border: none;
+}
+
+.play-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+}
+
+/* Pins */
+.pin-dot,
+.pin-stack.selected .pin-dot {
+  border-color: var(--text);
+}
+
+.pin-stack.selected .pin-dot {
+  background: var(--text);
+  border-color: #fff;
+}
+
+.pin-pill-wrap {
+  transform: translate(-50%, calc(-100% - 9px));
+}
+
+.pin-pill-wrap.up-left {
+  transform: translate(calc(-100% - 8px), calc(-100% - 9px));
+}
+
+.pin-pill-wrap.up-right {
+  transform: translate(8px, calc(-100% - 9px));
+}
+
+.pin-pill {
+  padding: 5px 9px;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  color: var(--text);
+  font-family: var(--body);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 18px;
+  text-shadow: none;
+}
+
+.pin-pill.no-lie {
+  background: var(--green);
+  color: #fff;
+}
+
+.pin-pill.selected {
+  padding: 4px 8px;
+  border: 3px solid var(--text);
+}
+
+/* Putting */
+.putt-overlay .putt-tracker,
+.putt-tracker {
+  background: var(--card);
+  border: 2px solid var(--outline);
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+.putt-overlay .putt-tracker-green {
+  width: auto;
+  min-width: 0;
+  padding: 8px 12px 12px;
+  text-align: left;
+}
+
+.putt-readouts {
+  display: flex;
+  gap: 8px;
+  width: 226px;
+  min-height: 68px;
+}
+
+.putt-readout {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.putt-readout.wide {
+  flex: 1.6;
+}
+
+.putt-readout-name {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.putt-readout-feet {
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 30px;
+}
+
+.putt-readout-words {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.putt-green-svg {
+  display: block;
+  background: var(--grass);
+  border-radius: 12px;
+}
+
+.putt-ring {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.putt-line {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.putt-tee,
+.putt-number {
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--text);
+}
+
+.putt-number {
+  font-size: 14px;
+  fill: #fff;
+}
+
+.putt-spot {
+  fill: var(--green);
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.putt-ball {
+  fill: #fff;
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+
+.putt-cup {
+  fill: var(--text);
+}
+
+.putt-pin {
+  fill: var(--bad);
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.putt-tracker-title {
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.putt-tracker-result .count {
+  font-family: var(--display);
+  font-size: 30px;
+}
+
+.putt-tracker-result .label {
+  font-size: 15px;
+}
+
+.putt-frame-box,
+.putt-scale-end {
+  font-size: 13px;
+}
+
+@media (max-width: 380px) {
+  .watch-meta .course {
+    font-size: 1.25rem;
+  }
+
+  .watch-meta .sub {
+    font-size: 0.875rem;
   }
 }

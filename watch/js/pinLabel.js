@@ -1,49 +1,14 @@
 /**
- * Map pin labels — ported from parninja/components/hole/MapPinLabel.tsx
- * Keep string rules in sync with the app.
+ * Map pin placement — ported from parninja/components/hole/MapPinLabel.tsx
+ * Label text and lie colors come from the shared replay engine.
  */
 (function (global) {
   'use strict';
 
-  /** Lie colors for map pins (match Stroke / LieInput). */
-  var LIE_PIN_COLORS = {
-    Tee: '#4CAF50',
-    Fairway: '#689F38',
-    Rough: '#33691E',
-    Sand: '#E0C097',
-    Green: '#8BC34A',
-    Recovery: '#FF7043',
-  };
-
-  /**
-   * Map pin label text for a stroke.
-   * - Non-putt: club + GPS shot distance from this pin to the next, e.g. "7i 142y".
-   * - Putt: "2p 18'" (putt count + first putt distance in feet).
-   */
-  function getStrokePinLabel(stroke, shotDistanceYards) {
-    var isPutt = stroke.club === 'PU' && stroke.lie === 'Green';
-    if (isPutt) {
-      var putts = stroke.strokeCount != null ? stroke.strokeCount : 1;
-      var firstPuttFeet = Math.round((stroke.firstPuttDistance || 0) * 3);
-      return putts + "p " + firstPuttFeet + "'";
-    }
-    var club = stroke.club || '';
-    var clubLabel =
-      club.length >= 2
-        ? club[0].toUpperCase() + club.slice(1).toLowerCase()
-        : club;
-    if (
-      typeof shotDistanceYards === 'number' &&
-      Number.isFinite(shotDistanceYards) &&
-      shotDistanceYards > 0
-    ) {
-      return clubLabel + ' ' + Math.round(shotDistanceYards) + 'y';
-    }
-    return clubLabel;
-  }
-
+  /** Shared with the app; read when used because the engine script loads after this one. */
   function lieColor(lie) {
-    return LIE_PIN_COLORS[lie] || '#2e7d32';
+    var colors = (global.ReplayEngine && global.ReplayEngine.LIE_COLORS) || {};
+    return colors[lie] || null;
   }
 
   /**
@@ -95,11 +60,11 @@
 
   /** ~12 m cluster — matches MapPinLabel CROWD_CLUSTER_DEG */
   var CROWD_CLUSTER_DEG = 0.00012;
-  var CROWD_OFFSETS = ['up', 'up-right', 'up-left'];
+  var CROWD_OFFSETS = ['up-left', 'up', 'up-right'];
 
   /**
    * Crowd offsets for stacked pins (TF 192 MapStrokePin).
-   * Cycles up / up-right / up-left within geographic clusters.
+   * Cycles up-left / up / up-right, west to east, within geographic clusters.
    */
   function mapPinOffsetsForCrowd(positions, clusterDeg) {
     clusterDeg = clusterDeg != null ? clusterDeg : CROWD_CLUSTER_DEG;
@@ -160,22 +125,12 @@
     return offsets;
   }
 
-  /** Pixel offset for MapLibre Marker (anchor center); ~app MapStrokePin 62px fan. */
-  function pinOffsetPixels(side) {
-    if (side === 'up-left') return [-52, -30];
-    if (side === 'up-right') return [52, -30];
-    return [0, -36]; // up
-  }
-
   global.PinLabel = {
-    LIE_PIN_COLORS: LIE_PIN_COLORS,
-    getStrokePinLabel: getStrokePinLabel,
     lieColor: lieColor,
     distanceYards: distanceYards,
     shotDistanceForStroke: shotDistanceForStroke,
     bearingDegrees: bearingDegrees,
     mapPinOffsetsForCrowd: mapPinOffsetsForCrowd,
-    pinOffsetPixels: pinOffsetPixels,
     CROWD_OFFSETS: CROWD_OFFSETS,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
