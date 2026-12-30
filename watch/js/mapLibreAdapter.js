@@ -79,7 +79,7 @@
           padding: opts.padding || 0,
           bearing: 0,
           pitch: 0,
-          duration: opts.animated === false ? 0 : 400,
+          duration: opts.animated === false ? 0 : opts.duration || 400,
           maxZoom: opts.maxZoom != null ? opts.maxZoom : 18.5,
         });
       },

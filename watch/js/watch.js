@@ -36,10 +36,17 @@
     map: null,
     mapAdapter: null,
     playRaf: null,
-    cameraHoleNumber: null,
     markers: [],
     pinKey: null,
     tickKey: null,
+    cardOpen: false,
+    /** 'shot' is the tilted view from behind the ball, 'top' the whole hole from above. */
+    view: 'top',
+    shots: {},
+    cameraKey: null,
+    lastShot: null,
+    glideStart: 0,
+    glideEnd: 0,
     frames: [],
     lastHoleNumber: null,
   };
@@ -80,23 +87,24 @@
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
   }
 
-  function scoreShapeClass(score, par) {
-    if (score == null || par == null) return '';
-    var diff = score - par;
-    if (diff <= -2) return 'eagle';
-    if (diff === -1) return 'circle';
-    if (diff === 1) return 'square';
-    if (diff === 2) return 'double-square';
-    if (diff >= 3) return 'triple';
+  /** The app's score marks: circles under par, squares over, a second border at two, filled past that. */
+  function markClass(score, par) {
+    var over = score - par;
+    if (over <= -3) return 'under two filled';
+    if (over === -2) return 'under two';
+    if (over === -1) return 'under';
+    if (over === 1) return 'over';
+    if (over === 2) return 'worse two';
+    if (over >= 3) return 'worse two filled';
     return '';
   }
 
-  function scoreTone(score, par) {
-    if (score == null || par == null) return '';
-    var diff = score - par;
-    if (diff < 0) return 'birdie';
-    if (diff > 0) return 'bogey';
-    return '';
+  function toParText(net) {
+    return net === 0 ? 'E' : (net > 0 ? '+' : '') + net;
+  }
+
+  function puttsText(putts) {
+    return putts + (putts === 1 ? ' putt' : ' putts');
   }
 
   /** Putts on green — matches ExpandedMicroScorecard.getPutts (blowups contribute none). */
@@ -200,9 +208,96 @@
     renderFrame();
   }
 
+  /** Room beside the controls for the whole scorecard. Matches the wide layout in watch.css. */
+  var ROOMY = window.matchMedia('(min-width: 960px) and (min-height: 521px)');
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function cardToggle(open) {
+    var btn = el('button', 'card-toggle' + (open ? ' open' : ''));
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-label', open ? 'Show less of the scorecard' : 'Show the full scorecard');
+    btn.innerHTML =
+      '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/></svg>';
+    btn.addEventListener('click', function () {
+      state.cardOpen = !open;
+      renderScorecard();
+      document.querySelector('.card-toggle').focus();
+    });
+    return btn;
+  }
+
+  function makeHoleCell(hole, active, playable) {
+    var btn = el('button', 'scorecard-cell' + (active ? ' active' : ''));
+    btn.type = 'button';
+    btn.disabled = !playable;
+    var played = isPlayed(hole);
+    var score = holeScore(hole);
+    var putts = getPutts(hole);
+    var showPutts = played && !hole.blowup;
+    btn.setAttribute(
+      'aria-label',
+      'Hole ' + hole.holeNumber + ', par ' + hole.par + ', ' +
+        (score == null ? 'not played' : 'score ' + score + (showPutts ? ', ' + puttsText(putts) : ''))
+    );
+    if (active) btn.setAttribute('aria-current', 'true');
+
+    btn.appendChild(el('span', 'hole-num', String(hole.holeNumber)));
+    var box = el('span', 'hole-score');
+    var mark = el('span', 'mark ' + (score == null ? '' : markClass(score, hole.par)));
+    mark.appendChild(el('span', 'mark-in', score == null ? '-' : String(score)));
+    box.appendChild(mark);
+    if (showPutts) box.appendChild(el('span', 'hole-putts', String(putts)));
+    if (hole.blowup) {
+      box.classList.add('blowup-toggle');
+      var bomb = el('img', 'blowup-bomb');
+      bomb.src = BLOWUP_GIF;
+      bomb.alt = '';
+      box.appendChild(bomb);
+    }
+    btn.appendChild(box);
+    btn.addEventListener('click', function () {
+      var target = state.timeline && state.timeline.holes.find(function (h) {
+        return h.holeNumber === hole.holeNumber;
+      });
+      if (target) seekTo(target.startMs, { pause: true });
+    });
+    return btn;
+  }
+
+  /** The score with +/- raised on its top corner and putts on its bottom corner. */
+  function makeTotal(holes, name, spoken, className) {
+    var sum = summarizeHoles(holes);
+    var has = sum.played > 0;
+    var wrap = el('div', 'total ' + className);
+    wrap.setAttribute('role', 'img');
+    wrap.setAttribute(
+      'aria-label',
+      spoken + (has ? ' ' + sum.score + ', ' + toParText(sum.net) + ', ' + puttsText(sum.putts) : ' not played')
+    );
+    if (name) wrap.appendChild(el('span', 'total-name', name));
+    var row = el('span', 'total-row');
+    row.appendChild(el('span', 'total-score', has ? String(sum.score) : '-'));
+    if (has) {
+      var corners = el('span', 'total-corners');
+      corners.appendChild(el('span', 'total-net', toParText(sum.net)));
+      corners.appendChild(el('span', 'total-putts', String(sum.putts)));
+      row.appendChild(corners);
+    }
+    wrap.appendChild(row);
+    return wrap;
+  }
+
+  /** The nine being played, or the whole card when it's opened or the screen has room for it. */
   function renderScorecard() {
-    var el = $('scorecard');
-    el.innerHTML = '';
+    var card = $('scorecard');
+    card.innerHTML = '';
     if (!state.round) return;
     var seg = currentHoleSeg();
     var activeHole = seg ? seg.holeNumber : null;
@@ -212,136 +307,44 @@
         playable[h.holeNumber] = true;
       });
     }
-
-    var byNumber = {};
-    state.round.holes.forEach(function (hole) {
-      byNumber[hole.holeNumber] = hole;
+    var holes = state.round.holes.slice().sort(function (a, b) {
+      return a.holeNumber - b.holeNumber;
     });
+    var nines = [
+      { name: 'OUT', spoken: 'Front nine', holes: holes.slice(0, 9) },
+      { name: 'IN', spoken: 'Back nine', holes: holes.slice(9, 18) },
+    ].filter(function (nine) {
+      return nine.holes.length > 0;
+    });
+    var roomy = ROOMY.matches;
+    var full = roomy || !!state.cardOpen;
+    card.classList.toggle('full', full);
 
-    function makeHoleCell(holeNumber) {
-      var hole = byNumber[holeNumber];
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'scorecard-cell';
-      if (holeNumber === activeHole) btn.classList.add('active');
-      btn.disabled = !hole || !playable[holeNumber];
-      btn.setAttribute('data-hole', String(holeNumber));
-
-      var num = document.createElement('span');
-      num.className = 'hole-num';
-      num.textContent = String(holeNumber);
-      btn.appendChild(num);
-
-      var parEl = document.createElement('span');
-      parEl.className = 'hole-par';
-      parEl.textContent = hole && hole.par != null ? String(hole.par) : '—';
-      btn.appendChild(parEl);
-
-      var score = holeScore(hole);
-      var putts = getPutts(hole);
-      var isBlowup = !!(hole && hole.blowup);
-
-      var scoreWrap = document.createElement('span');
-      scoreWrap.className = 'score-stack';
-
-      var val = document.createElement('span');
-      if (isBlowup) {
-        val.className = 'score-val bogey';
-        var blowupEl = document.createElement('span');
-        blowupEl.className = 'score-shape blowup';
-        blowupEl.textContent = String(score);
-        val.appendChild(blowupEl);
-      } else {
-        val.className = 'score-val ' + scoreTone(score, hole && hole.par);
-        var shape = scoreShapeClass(score, hole && hole.par);
-        if (score != null && shape) {
-          var shapeEl = document.createElement('span');
-          shapeEl.className = 'score-shape ' + shape;
-          shapeEl.textContent = String(score);
-          val.appendChild(shapeEl);
-        } else {
-          val.textContent = score != null ? String(score) : '-';
-        }
-      }
-      scoreWrap.appendChild(val);
-
-      var puttsEl = document.createElement('span');
-      puttsEl.className = 'hole-putts';
-      puttsEl.textContent = score != null && !isBlowup ? String(putts) : '-';
-      scoreWrap.appendChild(puttsEl);
-
-      if (isBlowup) {
-        scoreWrap.classList.add('blowup-toggle');
-        var bomb = document.createElement('img');
-        bomb.className = 'blowup-bomb';
-        bomb.src = BLOWUP_GIF;
-        bomb.alt = 'Blowup hole';
-        scoreWrap.appendChild(bomb);
-      }
-
-      btn.appendChild(scoreWrap);
-
-      btn.addEventListener('click', function () {
-        if (!state.timeline) return;
-        var target = state.timeline.holes.find(function (h) {
-          return h.holeNumber === holeNumber;
+    if (full) {
+      var head = el('div', 'scorecard-head');
+      head.appendChild(el('h2', 'scorecard-title', 'Scorecard'));
+      head.appendChild(makeTotal(holes, '', 'Round', 'total-round'));
+      if (!roomy) head.appendChild(cardToggle(true));
+      card.appendChild(head);
+    } else {
+      var current = nines.find(function (nine) {
+        return nine.holes.some(function (h) {
+          return h.holeNumber === activeHole;
         });
-        if (!target) return;
-        seekTo(target.startMs, { pause: true });
       });
-      return btn;
+      nines = [current || nines[0]].filter(Boolean);
     }
 
-    function makeSummaryCell(summary, className, ariaLabel) {
-      var cell = document.createElement('div');
-      cell.className = className;
-      cell.setAttribute('aria-label', ariaLabel);
-      var has = summary.played > 0;
-      var net = summary.net;
-
-      var parEl = document.createElement('span');
-      parEl.className = 'total-par';
-      parEl.textContent = has ? String(summary.par) : '-';
-      cell.appendChild(parEl);
-
-      var scoreEl = document.createElement('span');
-      scoreEl.className = 'total-score';
-      scoreEl.textContent = has ? String(summary.score) : '-';
-      cell.appendChild(scoreEl);
-
-      var puttsEl = document.createElement('span');
-      puttsEl.className = 'total-putts';
-      puttsEl.textContent = summary.putts ? String(summary.putts) : '-';
-      cell.appendChild(puttsEl);
-
-      var netEl = document.createElement('span');
-      netEl.className = 'total-net' + (has ? (net > 0 ? ' over' : ' under') : '');
-      netEl.textContent = has ? (net > 0 ? '+' : '') + String(net) : '-';
-      cell.appendChild(netEl);
-
-      return cell;
-    }
-
-    function appendNine(start, end, label, front) {
-      var holes = [];
-      for (var n = start; n <= end; n++) {
-        var cell = makeHoleCell(n);
-        if (front) cell.classList.add('front');
-        el.appendChild(cell);
-        if (byNumber[n]) holes.push(byNumber[n]);
-      }
-      var total = makeSummaryCell(summarizeHoles(holes), 'scorecard-total', label + ' total');
-      if (front) total.classList.add('front');
-      el.appendChild(total);
-    }
-
-    // One 11-column grid (9 holes + nine total + overall), like ExpandedMicroScorecard.
-    // Auto-placement puts the overall cell in column 11 spanning both nines.
-    appendNine(1, 9, 'Out', true);
-    el.appendChild(
-      makeSummaryCell(summarizeHoles(state.round.holes), 'scorecard-overall', 'Round total')
-    );
-    appendNine(10, 18, 'In', false);
+    nines.forEach(function (nine) {
+      var row = el('div', 'nine');
+      nine.holes.forEach(function (hole) {
+        row.appendChild(makeHoleCell(hole, hole.holeNumber === activeHole, playable[hole.holeNumber]));
+      });
+      for (var gap = nine.holes.length; gap < 9; gap++) row.appendChild(el('span', 'cell-gap'));
+      row.appendChild(makeTotal(nine.holes, nine.name, nine.spoken, 'total-nine'));
+      if (!full) row.appendChild(cardToggle(false));
+      card.appendChild(row);
+    });
 
     scheduleBlowupToggle(false);
   }
@@ -377,14 +380,10 @@
       ? state.controller.getFrameViewModel(state.round)
       : null;
     var seg = vm && vm.holeSegment;
-    var hole = seg ? holeByNumber(seg.holeNumber) : null;
+    $('shot-bar').classList.toggle('hidden', !seg);
     if (seg) {
-      var score = holeScore(hole);
-      if (score == null) score = seg.score;
-      $('meta-hole').textContent =
-        'Hole ' + seg.holeNumber + ', par ' + seg.par + '. Score ' + score + '.';
-    } else {
-      $('meta-hole').textContent = '—';
+      $('bar-hole').textContent = 'Hole ' + seg.holeNumber;
+      $('bar-par').textContent = 'Par ' + seg.par;
     }
 
     var scrubber = (vm && vm.scrubber) || {
@@ -411,22 +410,17 @@
       renderTicks(scrubber);
     }
 
-    var chip = $('yards-chip');
-    var yardsVal = $('yards-value');
-    if (vm && vm.yardsRemaining != null) {
-      yardsVal.textContent = String(Math.round(vm.yardsRemaining));
-      chip.classList.remove('hidden');
-    } else {
-      chip.classList.add('hidden');
-    }
+    var yards = vm && vm.yardsRemaining != null && !(labelFrame && labelFrame.event === 'blowup');
+    $('yards-left').hidden = !yards;
+    if (yards) $('yards-value').textContent = String(Math.round(vm.yardsRemaining));
   }
 
-  /** Same words as the app's replay: "8I from the rough, 128 yds", or "from 20 ft" once the putts are in. */
+  /** Same words as the app's replay: "8I from the rough, 128 yds", or "from 20 ft" on the green. */
   function strokeDetail(frame, scrubber) {
     if (!frame || frame.event === 'blowup' || frame.pathKind === 'walk') return '';
     if (frame.pathKind === 'putt') {
       var putts = frame.puttTracker;
-      return putts && putts.phase === 'result' && putts.firstFeet > 0
+      return putts && putts.firstFeet > 0
         ? 'from ' + Math.round(putts.firstFeet) + ' ft'
         : '';
     }
@@ -674,7 +668,7 @@
     var green = tracker.green;
     var mapWrap = document.querySelector('.watch-map-wrap');
     var width = 226;
-    var height = Math.max(90, Math.min(190, (mapWrap ? mapWrap.clientHeight : 600) - 122));
+    var height = Math.max(90, Math.min(190, (mapWrap ? mapWrap.clientHeight : 600) - 178));
     var cx = width / 2;
     var cy = height / 2;
     var edge = cy - 20;
@@ -820,11 +814,6 @@
         (tracker.puttCount === 1 ? 'putt' : 'putts') +
         '</span>';
       wrap.appendChild(result);
-    } else {
-      var title = document.createElement('p');
-      title.className = 'putt-tracker-title';
-      title.textContent = 'Putting';
-      wrap.appendChild(title);
     }
 
     var row = document.createElement('div');
@@ -896,51 +885,241 @@
   var REPLAY_MAP_SAFE_INSET = 0.08;
   /** Half the app's stroke-pin box (72px): room for a pill above its GPS dot. */
   var REPLAY_PIN_CLEARANCE_PX = 36;
+  /** Height of the shot bar in watch.css. */
+  var SHOT_BAR_PX = 50;
+  /** How long the camera takes to get to the next shot at 1x. */
+  var GLIDE_MS = 1100;
 
-  /** Same as the app: the safe box starts below the yards-remaining panel (+ pin clearance). */
+  /** Same as the app: the safe box starts below the shot bar (+ pin clearance), unless the bar sits in a corner. */
   function cameraInsets() {
-    var chip = $('yards-chip');
-    if (chip && !chip.classList.contains('hidden') && chip.offsetHeight > 0) {
-      state.remainingPanelBottom = chip.offsetTop + chip.offsetHeight;
-    }
+    var bar = $('shot-bar');
     var wrap = document.querySelector('.watch-map-wrap');
     var mapHeight = wrap ? wrap.clientHeight : 0;
-    if (!mapHeight || !state.remainingPanelBottom) {
-      return { safeInset: REPLAY_MAP_SAFE_INSET };
-    }
-    var topInset = (state.remainingPanelBottom + REPLAY_PIN_CLEARANCE_PX) / mapHeight;
+    if (!mapHeight || !bar.offsetHeight) return { safeInset: REPLAY_MAP_SAFE_INSET };
+    var corner = barInCorner();
+    // Two lines of words at most, so the map holds still from shot to shot.
+    var top = corner ? 0 : bar.offsetTop + SHOT_BAR_PX;
+    var topInset = (top + REPLAY_PIN_CLEARANCE_PX) / mapHeight;
     return {
       safeInset: REPLAY_MAP_SAFE_INSET,
       safeInsetTop: Math.max(REPLAY_MAP_SAFE_INSET, topInset),
     };
   }
 
-  function frameHoleCamera(holeNumber, force, opts) {
-    if (!state.mapAdapter || !state.map || !state.timeline) return;
-    opts = opts || {};
-    if (!force && state.cameraHoleNumber === holeNumber) return;
-    state.cameraHoleNumber = holeNumber;
+  function barInCorner() {
+    return $('shot-bar').offsetWidth < document.querySelector('.watch-map-wrap').clientWidth * 0.6;
+  }
 
-    state.map.resize();
+  /** Where each swing starts and lands, by hole and shot. */
+  function readShots(frames) {
+    var shots = {};
+    frames.forEach(function (frame) {
+      if (frame.pathKind !== 'swing' || frame.event === 'blowup') return;
+      var key = frame.holeNumber + '|' + frame.strokeNumber;
+      var shot = shots[key];
+      if (!shot) {
+        shot = shots[key] = { key: key, from: frame.position, club: frame.club, start: frame.timestamp };
+      }
+      shot.to = frame.position;
+      shot.end = frame.timestamp;
+    });
+    Object.keys(shots).forEach(function (key) {
+      var shot = shots[key];
+      shot.peak = ShotCamera.peakMetres(ShotCamera.distance(shot.from, shot.to), shot.club);
+    });
+    return shots;
+  }
 
-    var hole = holeByNumber(holeNumber);
+  /** The swing to show in the tilted view, or null when the hole is shown from above. */
+  function tiltedShot(frame) {
+    if (state.view !== 'shot' || !frame || frame.pathKind !== 'swing' || frame.event === 'blowup') return null;
+    return state.shots[frame.holeNumber + '|' + frame.strokeNumber] || null;
+  }
+
+  function tiltedView(shot, holeNumber) {
+    var wrap = document.querySelector('.watch-map-wrap');
+    var size = { width: wrap.clientWidth, height: wrap.clientHeight };
+    var bar = $('shot-bar');
+    var clear = barInCorner() ? 24 : bar.offsetTop + SHOT_BAR_PX + 24;
+    var onHole = state.frames.filter(function (f) {
+      return f.holeNumber === holeNumber;
+    });
+    // Some of the hole ahead stays in the picture, not just the landing spot.
+    return ShotCamera.viewFor(
+      shot,
+      onHole[onHole.length - 1].position,
+      size,
+      Math.max(clear, Math.round(size.height * 0.24))
+    );
+  }
+
+  function frameWholeHole(holeNumber, duration) {
     var region = ReplayEngine.getHoleCameraRegion(
       state.timeline,
       holeNumber,
-      hole,
+      holeByNumber(holeNumber),
       cameraInsets()
     );
     if (!region) return;
     state.mapAdapter.fitRegion(region, {
-      animated: opts.animated !== false,
+      animated: duration > 0,
+      duration: duration,
       padding: mapChromePadding(),
     });
   }
 
+  /** Moves the camera when the shot or the view changes. Play waits for it, so no flight is missed. */
+  function frameCamera(opts) {
+    opts = opts || {};
+    if (!state.mapAdapter || !state.map || !state.timeline) return;
+    var frame = ReplayEngine.getFrameAtTime(state.timeline, state.currentTime);
+    if (!frame) return;
+    var shot = tiltedShot(frame);
+    var view = shot && tiltedView(shot, frame.holeNumber);
+    var key = view ? shot.key : 'hole ' + frame.holeNumber;
+    if (key === state.cameraKey && !opts.force) return;
+    var first = state.cameraKey == null;
+    var changed = key !== state.cameraKey;
+    var tilting = !!view || state.map.getPitch() > 1;
+    if (changed) state.lastShot = state.shownShot || null;
+    state.shownShot = view ? shot : null;
+    state.cameraKey = key;
+    state.map.resize();
+
+    var duration = first || opts.animated === false ? 0 : tilting ? GLIDE_MS / (state.speed || 1) : 400;
+    if (changed || duration === 0) {
+      state.glideStart = performance.now();
+      state.glideEnd = state.glideStart + (tilting ? duration : 0);
+    }
+    if (view) {
+      state.map.easeTo({
+        center: [view.center.longitude, view.center.latitude],
+        zoom: view.zoom,
+        pitch: view.pitch,
+        bearing: view.bearing,
+        padding: { top: 0, bottom: 0, left: 0, right: 0 },
+        duration: duration,
+      });
+    } else {
+      frameWholeHole(frame.holeNumber, duration);
+    }
+  }
+
   function scheduleReframe(animated) {
-    var seg = currentHoleSeg();
-    if (!seg) return;
-    frameHoleCamera(seg.holeNumber, true, { animated: animated !== false });
+    frameCamera({ force: true, animated: animated !== false });
+  }
+
+  /** The map's camera right now, for ShotCamera. */
+  function currentView() {
+    var center = state.map.getCenter();
+    return {
+      center: { latitude: center.lat, longitude: center.lng },
+      zoom: state.map.getZoom(),
+      pitch: state.map.getPitch(),
+      bearing: state.map.getBearing(),
+    };
+  }
+
+  /** Line, ball and their shadows, up to `t` of the way through the shot. */
+  function drawTracer(group, shot, t, view, size, withBall) {
+    if (!group.firstChild) {
+      ['tracer-shadow', 'tracer-edge', 'tracer-line'].forEach(function (name) {
+        group.appendChild(svgEl('polyline', { class: name }));
+      });
+      group.appendChild(svgEl('ellipse', { class: 'tracer-ball-shadow', rx: 5, ry: 3 }));
+      group.appendChild(svgEl('circle', { class: 'tracer-ball', r: 7 }));
+    }
+    var steps = Math.max(1, Math.ceil(t * 48));
+    var air = [];
+    var ground = [];
+    for (var i = 0; i <= steps; i++) {
+      var ball = ShotCamera.ballAt(shot, (t * i) / steps);
+      var up = ShotCamera.project(view, size, ball.position, ball.height);
+      var down = ShotCamera.project(view, size, ball.position, 0);
+      if (up) air.push(up);
+      if (down) ground.push(down);
+    }
+    function path(points) {
+      return points
+        .map(function (p) {
+          return p.x.toFixed(1) + ',' + p.y.toFixed(1);
+        })
+        .join(' ');
+    }
+    var parts = group.children;
+    parts[0].setAttribute('points', path(ground));
+    parts[1].setAttribute('points', path(air));
+    parts[2].setAttribute('points', path(air));
+    [ground, air].forEach(function (points, n) {
+      var tip = points[points.length - 1];
+      var dot = parts[3 + n];
+      dot.style.display = tip && withBall ? '' : 'none';
+      if (!tip) return;
+      dot.setAttribute('cx', tip.x.toFixed(1));
+      dot.setAttribute('cy', tip.y.toFixed(1));
+    });
+  }
+
+  /** Redrawn whenever the map or the ball moves. The last shot fades while the camera leaves it. */
+  function drawTracers() {
+    var last = $('tracer-last');
+    var now = $('tracer-now');
+    var shot = state.shownShot;
+    var left = state.glideEnd > state.glideStart
+      ? (state.glideEnd - performance.now()) / (state.glideEnd - state.glideStart)
+      : 0;
+    var wrap = document.querySelector('.watch-map-wrap');
+    var size = { width: wrap.clientWidth, height: wrap.clientHeight };
+    var fade = state.lastShot && state.lastShot !== shot ? Math.max(0, Math.min(1, left)) : 0;
+    last.style.display = fade ? '' : 'none';
+    now.style.display = shot ? '' : 'none';
+    if (!fade && !shot) return;
+    var view = currentView();
+    if (fade) {
+      last.style.opacity = String(fade);
+      drawTracer(last, state.lastShot, 1, view, size, false);
+    }
+    if (shot) {
+      var t = shot.end > shot.start ? (state.currentTime - shot.start) / (shot.end - shot.start) : 1;
+      drawTracer(now, shot, Math.max(0, Math.min(1, t)), view, size, true);
+    }
+  }
+
+  var VIEW_KEY = 'parninja-replay-view';
+  var VIEWS = {
+    // What the button switches to.
+    shot: { word: 'Top-down', icon: 'M5 3h14v18H5zM12 7v10M9 10l3-3 3 3' },
+    top: { word: 'Tilted', icon: 'M8 5h8l5 14H3zM12 16V9M9.5 11.5L12 9l2.5 2.5' },
+  };
+
+  function showViewButton() {
+    var view = VIEWS[state.view];
+    $('btn-view').hidden = false;
+    $('view-word').textContent = view.word;
+    $('view-icon').setAttribute('d', view.icon);
+    $('btn-view').setAttribute('aria-label', 'Switch to the ' + view.word.toLowerCase() + ' view');
+  }
+
+  function firstView() {
+    var saved = null;
+    try {
+      saved = localStorage.getItem(VIEW_KEY);
+    } catch (err) {
+      // Private windows can refuse storage. The view just isn't remembered.
+    }
+    if (saved === 'top' || saved === 'shot') return saved;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'top' : 'shot';
+  }
+
+  function switchView() {
+    state.view = state.view === 'shot' ? 'top' : 'shot';
+    try {
+      localStorage.setItem(VIEW_KEY, state.view);
+    } catch (err) {
+      // As above.
+    }
+    showViewButton();
+    renderFrame();
   }
 
   function showPuttOverlay(tracker) {
@@ -955,6 +1134,12 @@
     if (!state.map || !state.controller) return;
     syncFromController();
     var frame = ReplayEngine.getFrameAtTime(state.timeline, state.currentTime);
+    // The nearest frame can be the next shot's a moment early. Start that shot now, so the words change with the camera.
+    var next = tiltedShot(frame);
+    if (next && state.currentTime < next.start) {
+      state.controller.seekTo(next.start);
+      syncFromController();
+    }
     var seg = currentHoleSeg();
     var holeNumber = seg ? seg.holeNumber : null;
 
@@ -964,14 +1149,11 @@
       }
       state.lastHoleNumber = holeNumber;
       renderScorecard();
-      // Scorecard height affects map box — frame after layout.
-      requestAnimationFrame(function () {
-        frameHoleCamera(holeNumber, true);
-      });
     }
 
     updateHeader();
     updateButtons();
+    frameCamera();
 
     var empty = $('map-empty');
     if (!frame || holeNumber == null) {
@@ -982,11 +1164,16 @@
     }
     empty.classList.remove('visible');
 
-    var ball = ballAt(state.currentTime);
-    setTrailSegments(
-      trailTo(state.currentTime, holeNumber, ball),
-      ball && ball.holeNumber === holeNumber ? ball.position : frame.position
-    );
+    if (state.shownShot) {
+      setTrailSegments([]);
+    } else {
+      var ball = ballAt(state.currentTime);
+      setTrailSegments(
+        trailTo(state.currentTime, holeNumber, ball),
+        ball && ball.holeNumber === holeNumber ? ball.position : frame.position
+      );
+    }
+    drawTracers();
 
     renderPins(holeNumber, frame.strokeNumber);
 
@@ -1018,10 +1205,12 @@
   function renderPins(holeNumber, selectedStroke) {
     var pins = ReplayEngine.getReplayPins(state.timeline, state.currentTime).filter(
       function (p) {
-        return p.holeNumber === holeNumber;
+        // Tilted, the earlier shots are behind the camera.
+        return p.holeNumber === holeNumber && (!state.shownShot || p.strokeNumber === selectedStroke);
       }
     );
     var key =
+      (state.shownShot ? 'tilted|' : '') +
       holeNumber +
       '|' +
       selectedStroke +
@@ -1050,7 +1239,8 @@
         pin.pinLabel || pin.club || '',
         pin.lie,
         pin.strokeNumber === selectedStroke,
-        offsets[i],
+        // The shot heads up and to the left of its label.
+        state.shownShot ? 'up-right' : offsets[i],
         pin.penalty
       );
       var marker = new maplibregl.Marker({
@@ -1068,7 +1258,6 @@
   function setBlowupOverlay(show) {
     var el = $('blowup-overlay');
     if (!el) return;
-    if (show) $('yards-chip').classList.add('hidden');
     var visible = !el.classList.contains('hidden');
     if (show === visible) return;
     var img = el.querySelector('img');
@@ -1096,6 +1285,7 @@
       if (!state.playing) return;
       var dt = last == null ? 0 : Math.min(MAX_PLAY_STEP_MS, now - last);
       last = now;
+      if (now < state.glideEnd) dt = 0;
       var next = state.currentTime + dt * state.speed;
       if (next >= state.timeline.duration) {
         state.controller.seekTo(state.timeline.duration);
@@ -1171,6 +1361,7 @@
   function bindControls() {
     $('btn-play').addEventListener('click', togglePlayback);
     $('btn-speed').addEventListener('click', cycleSpeed);
+    $('btn-view').addEventListener('click', switchView);
     $('btn-next-stroke').addEventListener('click', skipNextStroke);
     $('btn-prev-stroke').addEventListener('click', skipPrevStroke);
     $('btn-next-hole').addEventListener('click', skipNextHole);
@@ -1209,7 +1400,9 @@
     state.mapAdapter = MapLibreReplayAdapter.create(map, {
       onClear: clearMarkers,
     });
-    map.on('load', function () {
+    map.on('move', drawTracers);
+    // Not 'load', which waits for every satellite picture before the scorecard could show.
+    map.once('style.load', function () {
       // Warm path layers via empty segments
       setTrailSegments([]);
       map.resize();
@@ -1255,7 +1448,9 @@
     state.frames = state.timeline.frames.slice().sort(function (a, b) {
       return a.timestamp - b.timestamp;
     });
-    state.cameraHoleNumber = null;
+    state.shots = readShots(state.frames);
+    state.cameraKey = null;
+    state.lastShot = null;
     state.lastHoleNumber = null;
     state.pinKey = null;
     state.tickKey = null;
@@ -1281,13 +1476,14 @@
 
     if (!state.timeline.frames.length) {
       $('map-empty').classList.add('visible');
-      $('meta-hole').textContent = bits.join(' · ') || 'No GPS Data';
       renderScorecard();
       updateButtons();
       return;
     }
 
     function start() {
+      state.view = firstView();
+      showViewButton();
       renderScorecard();
       renderFrame();
       // Scorecard dock settles map height — reframe after layout.
@@ -1303,6 +1499,7 @@
   }
 
   bindControls();
+  ROOMY.addEventListener('change', renderScorecard);
 
   ShareCodec.loadRoundFromUrl()
     .then(function (doc) {
@@ -1316,7 +1513,8 @@
           dur.hidden = false;
           dur.textContent = (err && err.message) || 'Unable to load replay data.';
         }
-        $('meta-hole').textContent = 'Use #r=… share link or ?fixture=sample-round';
+        $('meta-help').hidden = false;
+        $('meta-help').textContent = 'Use #r=… share link or ?fixture=sample-round';
         $('map-empty').classList.add('visible');
         $('map-empty').querySelector('p').textContent =
           (err && err.message) || 'Unable to load replay data.';
@@ -1330,7 +1528,8 @@
         dur.hidden = false;
         dur.textContent = (err && err.message) || 'Unable to load replay data.';
       }
-      $('meta-hole').textContent = 'Use #r=… share link or ?fixture=sample-round';
+      $('meta-help').hidden = false;
+        $('meta-help').textContent = 'Use #r=… share link or ?fixture=sample-round';
       $('map-empty').classList.add('visible');
       $('map-empty').querySelector('p').textContent =
         (err && err.message) || 'Unable to load replay data.';
