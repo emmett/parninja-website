@@ -105,251 +105,10 @@ body {
   min-width: 44px;
 }
 
-/* Compact front/back scorecard for the bottom dock */
-.scorecard-wrap {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 0.12rem 0.35rem 0.08rem;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--divider);
-}
-
-.scorecard-wrap::-webkit-scrollbar {
-  display: none;
-}
-
-/* One 11-column grid: 9 holes + nine total + overall (ExpandedMicroScorecard). */
-.scorecard {
-  display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
-  align-items: stretch;
-  gap: 0;
-  width: 100%;
-  max-width: 484px;
-  margin: 0 auto;
-  line-height: 1.05;
-}
-
-.scorecard .front {
-  border-bottom: 1px solid var(--divider);
-}
-
-.scorecard-overall {
-  grid-row: span 2;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 1px 0;
-  border-left: 1px solid var(--divider);
-  text-align: center;
-}
-
-.scorecard-cell {
-  width: auto;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  border-radius: 4px;
-  cursor: pointer;
-  font: inherit;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.scorecard-cell:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.scorecard-cell.active {
-  background: var(--page);
-}
-
-.scorecard-cell .hole-num {
-  display: block;
-  color: var(--text);
-  line-height: 1;
-}
-
-.scorecard-cell .hole-par {
-  display: block;
-  color: var(--muted);
-  line-height: 1;
-  margin-top: 0;
-}
-
-.scorecard-cell .score-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  margin-top: 0;
-  min-height: 0;
-  gap: 0;
-}
-
-.scorecard-cell .score-val {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-
-.scorecard-cell .hole-putts {
-  display: block;
-  color: var(--muted);
-  line-height: 1;
-  margin-top: 0;
-}
-
-.scorecard-total .total-putts,
-.scorecard-overall .total-putts {
-  display: block;
-  color: var(--muted);
-  line-height: 1;
-  margin-top: 0;
-}
-
-.score-shape {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 1px;
-  font-size: inherit;
-}
-
-.score-shape.circle {
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-}
-
-.score-shape.square {
-  border: 1.5px solid currentColor;
-  border-radius: 2px;
-  background: transparent;
-}
-
-.score-shape.double-square {
-  border: 1.5px solid currentColor;
-  border-radius: 2px;
-  background: var(--bad-tint);
-  padding: 0 2px;
-}
-
-.scorecard-total {
-  width: auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 1px 0 1px 2px;
-  border-left: 1px solid var(--divider);
-  margin-left: 1px;
-  gap: 0;
-}
-
-.scorecard-total .total-par,
-.scorecard-overall .total-par {
-  color: var(--muted);
-  margin-top: 0;
-  line-height: 1;
-}
-
-.scorecard-total .total-score,
-.scorecard-overall .total-score {
-  color: var(--text);
-  margin-top: 1px;
-  line-height: 1;
-}
-
-.scorecard-total .total-net,
-.scorecard-overall .total-net {
-  color: var(--text);
-  margin-top: 0;
-  line-height: 1;
-}
-
-.scorecard-total .total-net.over,
-.scorecard-overall .total-net.over {
-  color: var(--bad);
-}
-
-.scorecard-total .total-net.under,
-.scorecard-overall .total-net.under {
-  color: var(--good);
-}
-
-.scorecard-overall .total-score {
-  color: var(--text);
-  margin: 2px 0 1px;
-}
-
-/* Eagle or better / triple or worse: bordered box with faint diagonal stripes. */
-.score-shape.eagle {
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px currentColor;
-  background: repeating-linear-gradient(
-    -60deg,
-    rgba(76, 175, 80, 0.15) 0 1px,
-    transparent 1px 3px
-  );
-}
-
-.score-shape.triple {
-  border: 1.5px solid currentColor;
-  border-radius: 2px;
-  background: var(--bad-tint)
-    repeating-linear-gradient(-60deg, rgba(244, 67, 54, 0.15) 0 1px, transparent 1px 3px);
-  padding: 0 2px;
-}
-
-.score-shape.blowup {
-  border: 1px solid var(--bad);
-  border-radius: 2px;
-  background: var(--bad-tint);
-  padding: 0 2px;
-}
-
-/* Blowup cells alternate the score with one bomb loop (app BlowupToggle). */
-.scorecard-cell .blowup-toggle {
-  position: relative;
-}
-
-.scorecard-cell .blowup-bomb {
-  display: none;
-  width: 1.4rem;
-  height: 1.75rem;
-  object-fit: contain;
-}
-
-.scorecard-cell .blowup-toggle.show-bomb > :not(.blowup-bomb) {
-  display: none;
-}
-
-.scorecard-cell .blowup-toggle.show-bomb .blowup-bomb {
-  display: block;
-}
-
 /* Phone landscape / short height: keep map usable */
 @media (max-height: 520px) {
   .watch-meta .sub.meta-duration {
     display: none;
-  }
-
-  .scorecard-cell .hole-putts,
-  .scorecard-total .total-putts,
-  .scorecard-overall .total-putts {
-    display: none;
-  }
-
-  .scorecard-cell .score-stack {
-    min-height: 1.25rem;
   }
 }
 
@@ -369,11 +128,6 @@ body {
     width: 22px;
     height: 22px;
   }
-
-  .scorecard-wrap {
-    padding-left: 0.25rem;
-    padding-right: 0.25rem;
-  }
 }
 
 /* Tablet / laptop */
@@ -390,20 +144,6 @@ body {
   .brand-link img {
     width: 28px;
     height: 28px;
-  }
-
-  .scorecard-wrap {
-    padding: 0.15rem 0.75rem 0.1rem;
-  }
-
-  .scorecard {
-    max-width: 572px;
-  }
-}
-
-@media (min-width: 960px) {
-  .scorecard {
-    max-width: 616px;
   }
 }
 
@@ -422,31 +162,6 @@ body {
 .maplibregl-ctrl-attrib {
   font-size: 10px !important;
   background: rgba(255, 255, 255, 0.7) !important;
-}
-
-.yards-panel {
-  position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 5;
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-  pointer-events: none;
-}
-
-.yards-panel.hidden {
-  display: none;
-}
-
-.yards-value {
-  color: var(--text);
-}
-
-.yards-unit {
-  color: var(--muted);
-  line-height: 16px;
 }
 
 /* Light map overlays only — chrome lives in .watch-bottom */
@@ -552,10 +267,6 @@ body {
   font-weight: 500 !important;
   color: var(--muted) !important;
   font-size: 0.875rem !important;
-}
-
-.stroke-scrubber {
-  text-align: center;
 }
 
 .scrubber-ticks {
@@ -677,11 +388,6 @@ body {
   padding: 10px 14px;
   text-align: center;
   pointer-events: none;
-}
-
-.putt-tracker-title {
-  margin: 0 0 8px;
-  font-weight: 600;
 }
 
 .putt-tracker-result {
@@ -888,131 +594,6 @@ body {
   outline-offset: 1px;
 }
 
-.yards-panel {
-  background: var(--card);
-  border: 2px solid var(--outline);
-  border-radius: 12px;
-  padding: 4px 14px;
-  box-shadow: none;
-}
-
-.yards-value {
-  font-family: var(--display);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 34px;
-}
-
-.yards-unit {
-  font-size: 15px;
-  font-weight: 400;
-}
-
-/* Scorecard: numbers stay dark, the shape around them carries the color. */
-.scorecard-cell .hole-num,
-.scorecard-total .total-net,
-.scorecard-overall .total-net {
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.scorecard-cell .hole-par,
-.scorecard-cell .hole-putts,
-.scorecard-total .total-par,
-.scorecard-total .total-putts,
-.scorecard-overall .total-par,
-.scorecard-overall .total-putts {
-  font-size: 0.6875rem;
-}
-
-.scorecard-cell .score-val,
-.scorecard-total .total-score {
-  font-family: var(--display);
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.scorecard-cell .score-val.birdie,
-.scorecard-cell .score-val.bogey {
-  color: var(--text);
-}
-
-.scorecard-overall .total-score {
-  font-family: var(--display);
-  font-size: 1.375rem;
-  font-weight: 700;
-}
-
-.scorecard-cell {
-  gap: 1px;
-  padding: 3px 0;
-}
-
-.score-shape {
-  min-width: 1.25rem;
-  height: 1.25rem;
-}
-
-.score-shape.circle,
-.score-shape.eagle {
-  border-color: var(--good);
-}
-
-.score-shape.square {
-  border-color: var(--trouble);
-}
-
-.score-shape.double-square,
-.score-shape.triple {
-  border-width: 2px;
-  border-color: var(--bad);
-  box-shadow: none;
-}
-
-.score-shape.eagle {
-  border-width: 2px;
-  box-shadow: none;
-}
-
-.score-shape.blowup {
-  color: var(--bad);
-}
-
-/* Shot buttons and playback */
-.stroke-scrubber {
-  align-self: stretch;
-  max-width: 560px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 4px 0 0;
-  background: none;
-  border: none;
-  border-radius: 0;
-}
-
-.scrubber-words {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  column-gap: 8px;
-  margin: 0 0 6px;
-  min-height: 1.375rem;
-}
-
-.scrubber-label {
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.scrubber-detail {
-  font-size: 1rem;
-  color: var(--muted);
-}
-
 .scrubber-ticks {
   gap: 8px;
 }
@@ -1195,13 +776,6 @@ body {
   stroke-width: 2;
 }
 
-.putt-tracker-title {
-  font-size: 15px;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text);
-}
-
 .putt-tracker-result .count {
   font-family: var(--display);
   font-size: 30px;
@@ -1223,5 +797,492 @@ body {
 
   .watch-meta .sub {
     font-size: 0.875rem;
+  }
+}
+
+/* ---- Score bar over the map, as on a TV broadcast (app: ShotBar) ---- */
+.shot-bar {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 5;
+  display: flex;
+  min-height: 50px;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--card);
+  border: 2px solid var(--outline);
+  border-radius: 12px;
+}
+
+.shot-bar.hidden,
+.shot-bar-left[hidden] {
+  display: none;
+}
+
+.shot-bar > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.shot-bar-hole {
+  padding: 0 10px;
+  background: var(--green);
+  color: #fff;
+}
+
+.shot-bar-name {
+  font: 700 21px/24px var(--display);
+}
+
+.shot-bar-par {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+.shot-bar-shot {
+  flex: 1;
+  padding: 3px 10px;
+  font-size: 15px;
+  line-height: 19px;
+}
+
+.shot-bar-title {
+  font-weight: 600;
+}
+
+.shot-bar-left {
+  align-items: flex-end;
+  padding-right: 12px;
+}
+
+.shot-bar-yards {
+  font: 700 26px/28px var(--display);
+}
+
+.shot-bar-unit {
+  font-size: 13px;
+  line-height: 15px;
+  color: var(--muted);
+}
+
+.putt-overlay {
+  top: 64px;
+}
+
+/* ---- Tilted shot view ---- */
+.shot-tracer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.shot-tracer polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tracer-shadow {
+  stroke: rgba(0, 0, 0, 0.4);
+  stroke-width: 4;
+}
+
+.tracer-edge {
+  stroke: #fff;
+  stroke-width: 9;
+}
+
+.tracer-line {
+  stroke: var(--green);
+  stroke-width: 5;
+}
+
+.tracer-ball-shadow {
+  fill: rgba(0, 0, 0, 0.45);
+}
+
+.tracer-ball {
+  fill: #fff;
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.view-btn {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 64px;
+  height: 48px;
+  padding: 0 8px;
+  background: var(--card);
+  border: 2px solid var(--outline);
+  border-radius: 12px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.view-btn[hidden] {
+  display: none;
+}
+
+/* ---- Scorecard (app: ExpandedMicroScorecard, ScoreMark, ScoreTotal) ---- */
+.scorecard {
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.scorecard-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 0 12px;
+}
+
+.scorecard-title {
+  flex: 1;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.nine {
+  display: flex;
+  align-items: stretch;
+  padding: 2px 0 2px 3px;
+}
+
+.nine + .nine {
+  border-top: 1.5px solid var(--divider);
+}
+
+.cell-gap,
+.scorecard-cell {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.scorecard-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 50px;
+  padding: 1px 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.scorecard-cell:disabled {
+  cursor: default;
+}
+
+.scorecard-cell:not(:disabled):hover {
+  background: var(--page);
+}
+
+.hole-num {
+  min-width: 26px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* Only the number: color behind the score looks like part of its mark. */
+.scorecard-cell.active .hole-num {
+  background: var(--text);
+  color: #fff;
+}
+
+.hole-score {
+  position: relative;
+  width: 26px;
+  height: 29px;
+}
+
+.mark {
+  --line: transparent;
+  display: block;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+}
+
+.mark-in {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font: 700 21px/1 var(--display);
+}
+
+.mark.under {
+  --line: var(--good);
+  border-radius: 50%;
+}
+
+.mark.over {
+  --line: var(--trouble);
+}
+
+.mark.worse {
+  --line: var(--bad);
+}
+
+.mark.two {
+  padding: 1.5px;
+  border-width: 1.5px;
+}
+
+.mark.two .mark-in {
+  border: 1.5px solid var(--line);
+  border-radius: 2px;
+  font-size: 18px;
+}
+
+.mark.under.two .mark-in {
+  border-radius: 50%;
+}
+
+.mark.filled .mark-in {
+  background: var(--line);
+  color: #fff;
+}
+
+.hole-putts {
+  position: absolute;
+  right: -4px;
+  bottom: 0;
+  width: 10px;
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 13px;
+  text-align: center;
+}
+
+.total {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.total-nine {
+  width: 60px;
+  padding-left: 8px;
+  border-left: 1.5px solid var(--divider);
+}
+
+.total-name {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.total-row {
+  display: flex;
+  align-items: center;
+}
+
+.total-score {
+  font: 700 32px/35px var(--display);
+}
+
+.total-corners {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+}
+
+.total-round .total-score {
+  font-size: 40px;
+  line-height: 44px;
+}
+
+.total-round .total-corners {
+  gap: 9px;
+  font-size: 17px;
+  line-height: 19px;
+}
+
+.total-putts {
+  color: var(--muted);
+}
+
+.card-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nine .card-toggle {
+  width: 30px;
+}
+
+.card-toggle:hover {
+  background: var(--page);
+}
+
+.card-toggle.open svg {
+  transform: rotate(180deg);
+}
+
+/* Blowups alternate the score with one bomb loop (app BlowupToggle). */
+.blowup-bomb {
+  display: none;
+  width: 26px;
+  height: 29px;
+  object-fit: contain;
+}
+
+.blowup-toggle.show-bomb > :not(.blowup-bomb) {
+  display: none;
+}
+
+.blowup-toggle.show-bomb .blowup-bomb {
+  display: block;
+}
+
+/* ---- Slim controls ---- */
+.watch-controls {
+  gap: 3px;
+  padding: 7px 12px 6px;
+  border-top: 1px solid var(--divider);
+}
+
+.scrubber-ticks {
+  gap: 6px;
+}
+
+.scrubber-tick {
+  height: 32px;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.skip-btn {
+  height: 44px;
+  gap: 0;
+}
+
+.play-btn {
+  width: 44px;
+  height: 44px;
+}
+
+/* Side by side once there's width for it, including a phone on its side. */
+@media (min-width: 700px) {
+  .watch-bottom {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .scorecard {
+    flex: 1 1 0;
+    margin: 0;
+  }
+
+  .watch-controls {
+    flex: 1 1 0;
+    max-width: 420px;
+    border-top: none;
+  }
+
+  .shot-bar {
+    right: auto;
+    top: 12px;
+    left: 12px;
+    min-width: 340px;
+  }
+
+  .putt-overlay {
+    top: 70px;
+    left: 12px;
+    right: auto;
+  }
+
+  .putt-overlay .putt-tracker:not(.putt-tracker-green) {
+    width: 340px;
+  }
+}
+
+/* Room for the whole card, with the round's score beside the nines. */
+@media (min-width: 960px) and (min-height: 521px) {
+  .scorecard.full {
+    position: relative;
+    max-width: 800px;
+    padding-right: 120px;
+  }
+
+  .scorecard-head {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 120px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    padding: 0 0 0 16px;
+    border-left: 1.5px solid var(--divider);
+  }
+
+  .scorecard-title {
+    flex: none;
+  }
+
+  .watch-controls {
+    gap: 8px;
+  }
+}
+
+@media (max-height: 520px) {
+  .watch-meta .meta-duration {
+    display: none;
   }
 }

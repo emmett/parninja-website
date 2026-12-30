@@ -18,7 +18,7 @@
       href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/watch.css?v=40" />
+    <link rel="stylesheet" href="css/watch.css?v=42" />
     <script src="../config.js"></script>
   </head>
   <body>
@@ -37,7 +37,7 @@
           <div class="watch-meta">
             <p class="course" id="meta-course">Loading…</p>
             <p class="sub meta-duration" id="meta-duration" hidden></p>
-            <p class="sub" id="meta-hole">—</p>
+            <p class="sub" id="meta-help" hidden></p>
           </div>
           <button type="button" class="speed-chip" id="btn-speed" title="Playback speed" aria-label="Playback speed">
             <span class="speed-value" id="speed-value">1x</span>
@@ -49,9 +49,29 @@
       <div class="watch-map-wrap">
         <div id="watch-map" role="img" aria-label="Hole map replay"></div>
 
-        <div class="yards-panel hidden" id="yards-chip" aria-live="polite">
-          <span class="yards-value" id="yards-value"></span>
-          <span class="yards-unit">yds left</span>
+        <svg class="shot-tracer" id="shot-tracer" aria-hidden="true">
+          <g id="tracer-last"></g>
+          <g id="tracer-now"></g>
+        </svg>
+
+        <button type="button" class="view-btn" id="btn-view" hidden>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path id="view-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d=""/></svg>
+          <span class="btn-word" id="view-word"></span>
+        </button>
+
+        <div class="shot-bar hidden" id="shot-bar">
+          <div class="shot-bar-hole">
+            <span class="shot-bar-name" id="bar-hole"></span>
+            <span class="shot-bar-par" id="bar-par"></span>
+          </div>
+          <div class="shot-bar-shot">
+            <span class="shot-bar-title" id="scrubber-label"></span>
+            <span class="shot-bar-detail" id="scrubber-detail"></span>
+          </div>
+          <div class="shot-bar-left" id="yards-left">
+            <span class="shot-bar-yards" id="yards-value"></span>
+            <span class="shot-bar-unit">yds left</span>
+          </div>
         </div>
 
         <div class="putt-overlay hidden" id="putt-overlay" aria-live="polite"></div>
@@ -67,38 +87,30 @@
       </div>
 
       <footer class="watch-bottom">
-        <div class="scorecard-wrap" aria-label="Scorecard">
-          <div class="scorecard" id="scorecard" role="table"></div>
-        </div>
+        <section class="scorecard" id="scorecard" aria-label="Scorecard"></section>
 
         <div class="watch-controls">
-          <div class="stroke-scrubber" aria-label="Stroke scrubber">
-            <p class="scrubber-words">
-              <span class="scrubber-label" id="scrubber-label">—</span>
-              <span class="scrubber-detail" id="scrubber-detail"></span>
-            </p>
-            <div class="scrubber-ticks" id="scrubber-ticks"></div>
-          </div>
+          <div class="scrubber-ticks" id="scrubber-ticks" role="group" aria-label="Shots"></div>
 
           <div class="playback-row" aria-label="Playback controls">
             <button type="button" class="skip-btn" id="btn-prev-hole" title="Previous hole" aria-label="Previous hole">
-              <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M18.41 16.59L13.82 12l4.59-4.59L17 6l-6 6 6 6zM6 6h2v12H6z"/></svg>
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M18.41 16.59L13.82 12l4.59-4.59L17 6l-6 6 6 6zM6 6h2v12H6z"/></svg>
               <span class="btn-word">Hole</span>
             </button>
             <button type="button" class="skip-btn" id="btn-prev-stroke" title="Previous shot" aria-label="Previous shot">
-              <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
               <span class="btn-word">Shot</span>
             </button>
             <button type="button" class="play-btn" id="btn-play" title="Play" aria-label="Play">
-              <svg class="icon-play" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
-              <svg class="icon-pause" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true" hidden><path fill="currentColor" d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              <svg class="icon-play" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" hidden><path fill="currentColor" d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
             </button>
             <button type="button" class="skip-btn" id="btn-next-stroke" title="Next shot" aria-label="Next shot">
-              <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
               <span class="btn-word">Shot</span>
             </button>
             <button type="button" class="skip-btn" id="btn-next-hole" title="Next hole" aria-label="Next hole">
-              <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M5.59 7.41L10.18 12l-4.59 4.59L7 18l6-6-6-6zM16 6h2v12h-2z"/></svg>
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M5.59 7.41L10.18 12l-4.59 4.59L7 18l6-6-6-6zM16 6h2v12h-2z"/></svg>
               <span class="btn-word">Hole</span>
             </button>
           </div>
@@ -107,10 +119,11 @@
     </div>
 
     <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-    <script src="js/pinLabel.js?v=40"></script>
-    <script src="js/replayEngine.js?v=40"></script>
-    <script src="js/mapLibreAdapter.js?v=40"></script>
-    <script src="js/shareCodec.js?v=40"></script>
-    <script src="js/watch.js?v=40"></script>
+    <script src="js/pinLabel.js?v=42"></script>
+    <script src="js/replayEngine.js?v=42"></script>
+    <script src="js/mapLibreAdapter.js?v=42"></script>
+    <script src="js/shotCamera.js?v=42"></script>
+    <script src="js/shareCodec.js?v=42"></script>
+    <script src="js/watch.js?v=42"></script>
   </body>
 </html>
