@@ -23,8 +23,10 @@
     MAX_PLAY_STEP_MS: () => MAX_PLAY_STEP_MS,
     MIN_LATITUDE_DELTA: () => MIN_LATITUDE_DELTA,
     PLAYBACK_SPEEDS: () => PLAYBACK_SPEEDS,
+    PUTT_COUNT_BEAT_MS: () => PUTT_COUNT_BEAT_MS,
+    PUTT_FRAME_MS: () => PUTT_FRAME_MS,
+    PUTT_REST_MS: () => PUTT_REST_MS,
     PUTT_SPREAD: () => PUTT_SPREAD,
-    PUTT_TAP_IN_BEAT_MS: () => PUTT_TAP_IN_BEAT_MS,
     PUTT_TAP_IN_FEET: () => PUTT_TAP_IN_FEET,
     PUTT_TRACKER_MIN_MAX_FEET: () => PUTT_TRACKER_MIN_MAX_FEET,
     PUTT_TRACKER_SCALE: () => PUTT_TRACKER_SCALE,
@@ -88,7 +90,9 @@
   var PUTT_TRACKER_SCALE = 1.5;
   var PUTT_TRACKER_MIN_MAX_FEET = 10;
   var PUTT_TAP_IN_FEET = 1;
-  var PUTT_TAP_IN_BEAT_MS = 750;
+  var PUTT_COUNT_BEAT_MS = 750;
+  var PUTT_REST_MS = 450;
+  var PUTT_FRAME_MS = 80;
   function puttTrackerMaxFeet(firstFeet) {
     const first = Math.max(0, firstFeet);
     return Math.max(PUTT_TRACKER_MIN_MAX_FEET, Math.round(first * PUTT_TRACKER_SCALE));
@@ -311,6 +315,29 @@
     };
   }
 
+  // packages/replay/src/puttRoll.ts
+  var SLOWDOWN = 5;
+  var PAST_THE_HOLE_FEET = 1.5;
+  var STRIKE_MS = 120;
+  var MIN_ROLL_FEET = 0.5;
+  function puttRoll(feet, holed) {
+    const distance = Math.max(MIN_ROLL_FEET, feet);
+    const full = distance + (holed ? PAST_THE_HOLE_FEET : 0);
+    const stopMs = 1e3 * Math.sqrt(2 * full / SLOWDOWN);
+    const rolledAt = (ms) => full * (1 - (1 - Math.min(1, ms / stopMs)) ** 2);
+    const reachedMs = stopMs * (1 - Math.sqrt(1 - distance / full));
+    const strikeMs = Math.min(STRIKE_MS, reachedMs);
+    const durationMs = reachedMs + strikeMs / 2;
+    return {
+      durationMs,
+      at: (ms) => {
+        if (ms >= durationMs) return 1;
+        const t = Math.max(0, ms);
+        return rolledAt(t < strikeMs ? t ** 2 / (2 * strikeMs) : t - strikeMs / 2) / distance;
+      }
+    };
+  }
+
   // packages/replay/src/engine.ts
   function countGpsShots(round) {
     var _a, _b, _c, _d;
@@ -444,7 +471,7 @@
       if (marks.second) return scalePinToRadius(polarToPinFeet(marks.second), toFeet);
       return { x: 0, y: toFeet };
     }
-    return { x: 0, y: 0 };
+    return pinPointForLegStart(marks, phase, toFeet);
   }
   function pinPointForLegStart(marks, phase, fromFeet) {
     if (phase === "track") return polarToPinFeet(marks.first);
@@ -477,8 +504,7 @@
       puttStroke,
       strokeNumber,
       startTime,
-      duration,
-      frameCount,
+      speed,
       fromFeet,
       toFeet,
       distances,
@@ -492,12 +518,18 @@
     } = args;
     const fromPin = greenMarks ? pinPointForLegStart(greenMarks, phase, fromFeet) : null;
     const toPin = greenMarks ? pinPointForLegEnd(greenMarks, phase, toFeet) : null;
+    const rests = phase === "tapIn";
+    const feet = fromPin && toPin ? pinFeetRadius({ x: toPin.x - fromPin.x, y: toPin.y - fromPin.y }) : Math.abs(fromFeet - toFeet);
+    const roll = puttRoll(feet, toFeet <= 0);
+    const rollMs = rests ? PUTT_COUNT_BEAT_MS : roll.durationMs;
+    const frameCount = rests ? 1 : Math.max(2, Math.ceil(rollMs / PUTT_FRAME_MS));
     for (let i = 0; i <= frameCount; i++) {
-      const t = i / frameCount;
+      const ms = rollMs * i / frameCount;
+      const t = rests ? 0 : i === frameCount ? 1 : roll.at(ms);
       const currentFeet = fromFeet + (toFeet - fromFeet) * t;
       const currentPin = fromPin && toPin ? lerpPinFeet(fromPin, toPin, t) : { x: 0, y: currentFeet };
       frames.push({
-        timestamp: startTime + duration * t,
+        timestamp: startTime + ms / speed,
         position: holdPos,
         strokeNumber,
         holeNumber: hole.holeNumber,
@@ -522,7 +554,7 @@
         }
       });
     }
-    return startTime + duration;
+    return startTime + rollMs / speed;
   }
   function buildPuttLegs(distances) {
     const { firstFeet, secondFeet, puttCount } = distances;
@@ -536,7 +568,7 @@
     for (let n = 2; n <= puttCount; n++) {
       legs.push({
         fromFeet: n === 2 ? secondStart : PUTT_TAP_IN_FEET,
-        toFeet: n === puttCount ? 0 : PUTT_TAP_IN_FEET,
+        toFeet: puttCount === 2 ? 0 : PUTT_TAP_IN_FEET,
         phase: n === 2 ? "trackSecond" : "tapIn",
         puttsTaken: n
       });
@@ -557,19 +589,15 @@
     const pinLabel = formatReplayPinLabel(puttStroke, null);
     const penalty = strokePenalty(puttStroke);
     const strokeDuration = config.msPerStroke / config.speedMultiplier;
-    const tapInDuration = PUTT_TAP_IN_BEAT_MS / config.speedMultiplier;
-    const trackFrames = Math.max(2, config.flightFramesPerStroke);
     const resultFrames = Math.max(2, Math.round(config.flightFramesPerStroke / 2));
-    for (const leg of buildPuttLegs(distances)) {
-      const isTapIn = leg.phase === "tapIn";
+    buildPuttLegs(distances).forEach((leg, i, legs) => {
       currentTime = appendPuttTrackFrames({
         frames,
         hole,
         puttStroke,
         strokeNumber,
         startTime: currentTime,
-        duration: isTapIn ? tapInDuration : strokeDuration,
-        frameCount: isTapIn ? resultFrames : trackFrames,
+        speed: config.speedMultiplier,
         fromFeet: leg.fromFeet,
         toFeet: leg.toFeet,
         distances,
@@ -581,7 +609,8 @@
         phase: leg.phase,
         puttsTaken: leg.puttsTaken
       });
-    }
+      if (leg.phase !== "tapIn" && i < legs.length - 1) currentTime += PUTT_REST_MS / config.speedMultiplier;
+    });
     const resultDuration = strokeDuration * 0.5;
     for (let i = 0; i <= resultFrames; i++) {
       const t = i / resultFrames;
@@ -850,6 +879,7 @@
     if (timeline.frames.length === 0) return null;
     const clampedTime = Math.max(0, Math.min(timestamp, timeline.duration));
     let closestFrame = timeline.frames[0];
+    let closestIndex = 0;
     let minDiff = Math.abs(closestFrame.timestamp - clampedTime);
     const strokePriority = (frame) => {
       if (frame.pathKind === "walk") return 0;
@@ -857,18 +887,36 @@
       if (frame.isKeyFrame) return 2;
       return 1;
     };
-    for (const frame of timeline.frames) {
+    for (let i = 0; i < timeline.frames.length; i++) {
+      const frame = timeline.frames[i];
       const diff = Math.abs(frame.timestamp - clampedTime);
       if (diff < minDiff) {
         minDiff = diff;
         closestFrame = frame;
+        closestIndex = i;
         continue;
       }
       if (diff === minDiff && strokePriority(frame) > strokePriority(closestFrame)) {
         closestFrame = frame;
+        closestIndex = i;
       }
     }
-    return closestFrame;
+    if (closestFrame.pathKind !== "putt") return closestFrame;
+    const other = timeline.frames[closestIndex + (clampedTime < closestFrame.timestamp ? -1 : 1)];
+    return rollingPutt(closestFrame, other, clampedTime);
+  }
+  function rollingPutt(frame, other, timestamp) {
+    const [here, there] = [frame.puttTracker, other == null ? void 0 : other.puttTracker];
+    if (!other || !here || !there || here.phase !== there.phase || here.puttsTaken !== there.puttsTaken) return frame;
+    if (frame.holeNumber !== other.holeNumber || other.timestamp === frame.timestamp || here.currentFeet === there.currentFeet) return frame;
+    const t = (timestamp - frame.timestamp) / (other.timestamp - frame.timestamp);
+    const current = here.green && there.green ? lerpPinFeet(here.green.current, there.green.current, t) : null;
+    const currentFeet = current ? pinFeetRadius(current) : here.currentFeet + (there.currentFeet - here.currentFeet) * t;
+    return {
+      ...frame,
+      distance: currentFeet / 3,
+      puttTracker: { ...here, currentFeet, ...here.green && current ? { green: { ...here.green, current } } : {} }
+    };
   }
   function getCameraRegion(position, zoomLevel = "medium") {
     const deltaMap = {

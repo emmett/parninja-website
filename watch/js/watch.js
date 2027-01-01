@@ -763,7 +763,16 @@
     svg.appendChild(aligned);
     svg.appendChild(svgEl('circle', { class: 'putt-cup', cx: cx, cy: cy, r: 4 }));
     svg.appendChild(svgEl('path', { class: 'putt-pin', d: 'M' + cx + ' ' + cy + 'v-22l12 5.5-12 5.5' }));
-    wrap.appendChild(svg);
+    var field = el('div', 'putt-green-field');
+    field.appendChild(svg);
+    // Three putts or more: the ball rests by the hole while the count goes up.
+    if (tracker.puttCount > 2 && tracker.puttsTaken > 1) {
+      var count = el('div', 'putt-green-count');
+      count.appendChild(el('span', 'putt-green-count-number', String(tracker.puttsTaken)));
+      count.appendChild(el('span', 'putt-readout-name', 'putts'));
+      field.appendChild(count);
+    }
+    wrap.appendChild(field);
     return wrap;
   }
 
