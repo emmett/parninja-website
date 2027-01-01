@@ -719,6 +719,30 @@ body {
   line-height: 30px;
 }
 
+.putt-green-field {
+  position: relative;
+}
+
+.putt-green-count {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  min-width: 44px;
+  padding: 0 8px 3px;
+  border-radius: 10px;
+  background: var(--card);
+  text-align: center;
+}
+
+.putt-green-count-number {
+  display: block;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 34px;
+  color: var(--bad);
+}
+
 .putt-readout-words {
   font-size: 13px;
   font-weight: 600;
